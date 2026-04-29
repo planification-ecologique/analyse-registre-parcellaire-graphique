@@ -214,9 +214,16 @@ if __name__ == "__main__":
     # matching_parcels, gdf_2023_filtered, gdf_2024_filtered = load_initial_data()
     # intersected_parcels = analyse_geospatial_data(gdf_2023_filtered, gdf_2024_filtered)
     
-    # matching_parcels = pd.read_csv(data_dir / "matching_parcels_2023_2024.csv")
+    matching_parcels = pd.read_csv(data_dir / "matching_parcels_2023_2024.csv")
     # intersected_parcels = pd.read_csv(data_dir / "intersection_parcels.csv")
     
     # combine_data(matching_parcels, intersected_parcels)
-    combined_parcels = pd.read_csv(data_dir / "combined_parcels.csv")
-    transition_matrix = calculate_transition_matrix(combined_parcels)
+
+    # calculate unique cultures in matching_parcels
+    unique_cultures_2023 = matching_parcels['CODE_CULTU_2023'].unique()
+    unique_cultures_2024 = matching_parcels['CODE_CULTU_2024'].unique()
+    print(f"Unique cultures 2023 ({len(unique_cultures_2023)}): {unique_cultures_2023}")
+    print(f"Unique cultures 2024 ({len(unique_cultures_2024)}): {unique_cultures_2024}")
+
+    # combined_parcels = pd.read_csv(data_dir / "combined_parcels.csv")
+    # transition_matrix = calculate_transition_matrix(combined_parcels)
