@@ -98,6 +98,7 @@ Le notebook lit `resultats/` et `data/grille/`. Il ne refait aucun calcul lourd 
 - flux de cultures d'une année à l'autre (diagramme de Sankey) ;
 - évolution des surfaces par groupe de cultures ;
 - cartes des types de rotation (prairies, céréales et oléagineux, maïs, etc.) en mailles de 5 km ;
+- cartes de synthèse : type de rotation dominant et culture dominante dans chaque maille ;
 - comparaison des régions.
 
 ```bash
