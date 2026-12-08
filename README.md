@@ -91,6 +91,19 @@ Les séquences composées uniquement de surfaces permanentes (prairies permanent
 
 **Limite** : avec une grille de 100 m, une parcelle de moins de 1 ha peut tomber entre deux points. Les surfaces totales restent justes en moyenne, mais les cultures pratiquées sur de très petites parcelles (maraîchage, par exemple) sont estimées de façon moins précise. Pour une région, on peut utiliser `--res 50`.
 
+### 3. Visualiser (`notebook/rotations.ipynb`)
+Le notebook lit `resultats/` et `data/grille/`. Il ne refait aucun calcul lourd et s'exécute en quelques secondes. Choisis la région dans la deuxième cellule, puis lance *Run All* :
+- chiffres clés de la région ;
+- enchaînements les plus fréquents (barres) ;
+- flux de cultures d'une année à l'autre (diagramme de Sankey) ;
+- évolution des surfaces par groupe de cultures ;
+- cartes des types de rotation (prairies, céréales et oléagineux, maïs, etc.) en mailles de 5 km ;
+- comparaison des régions.
+
+```bash
+jupyter lab notebook/rotations.ipynb
+```
+
 ## Structure (simplifiée)
 ```
 .
