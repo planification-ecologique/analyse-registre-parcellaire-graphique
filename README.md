@@ -91,6 +91,8 @@ Les résultats sont écrits en CSV dans `resultats/`, par région et pour la Fra
 
 Les séquences composées uniquement de surfaces permanentes (prairies permanentes, estives, vignes, vergers...) sont exclues des classements ; ajoutez `--garder-permanentes` pour les conserver. Les libellés proviennent des référentiels `data/REF_CULTURES_*.csv`.
 
+**Rupture de nomenclature des prairies en 2018** : à partir de 2018, les prairies temporaires de 6 ans ou plus sont déclarées en « prairie en rotation longue » (code `PRL`), un code rattaché au groupe des prairies permanentes. Environ 900 000 ha passent ainsi de « Prairies temporaires » à « Prairies permanentes » entre 2017 et 2018 sans changement sur le terrain (contre ~100 000 ha les autres années). La transition 2017 → 2018 et l'évolution des surfaces de prairies avant et après 2018 ne sont donc pas comparables : pour les tendances des prairies, partir de 2018. (En 2023, le code `PRL` disparaît et ces surfaces passent en prairie permanente `PPH`, sans effet au niveau des groupes.)
+
 **Limite** : avec une grille de 100 m, une parcelle de moins de 1 ha peut tomber entre deux points. Les surfaces totales restent justes en moyenne, mais les cultures pratiquées sur de très petites parcelles (maraîchage, par exemple) sont estimées de façon moins précise. Pour une région, on peut utiliser `--res 50`.
 
 ### 3. Visualiser (`notebook/rotations.ipynb`)
