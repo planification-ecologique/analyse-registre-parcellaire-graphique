@@ -49,6 +49,48 @@ jupyter lab notebook/RPG.ipynb
    - Comparer les millésimes et calculer des indicateurs de rotation
    - Cartographier les changements
 
+## Analyse des rotations sur plusieurs années (grille de points)
+
+Les `ID_PARCEL` ne sont pas stables d'une année à l'autre : un même numéro désigne presque toujours un autre terrain l'année suivante (seule exception mesurée : 2023 → 2024). De plus, une partie des parcelles est redécoupée ou fusionnée chaque année. Pour suivre les cultures sur 10 ans, on relève donc la culture déclarée à des **emplacements fixes** : le centre de chaque case d'une grille de 100 m (1 pixel = 1 ha) sur la France métropolitaine.
+
+### 1. Construire la grille (`rpg_grille.py`)
+Télécharge les fichiers RPG régionaux de l'IGN un par un, place la culture de chaque parcelle sur la grille, puis supprime l'archive. Il faut au plus ~3 Go de libre pendant le traitement, et la grille finale pèse quelques dizaines de Mo par année.
+
+```bash
+source .venv/bin/activate
+pip install -r requirements.txt
+brew install sevenzip            # pour décompresser les archives .7z de l'IGN
+
+# Test rapide sur une région (Centre-Val de Loire, 5 ans, ~1,5 Go téléchargé, quelques minutes)
+python rpg_grille.py --annees 2021-2025 --regions R24
+
+# France métropolitaine, 10 ans (~40 Go téléchargés au total, plusieurs heures)
+python rpg_grille.py --annees 2016-2025
+```
+
+Le script peut être interrompu et relancé : il reprend là où il s'était arrêté (`data/grille/avancement.json`). Sorties dans `data/grille/` : `rpg_100m_<année>.tif` (culture par pixel), `region_100m.tif` et `codes.csv`. Les fichiers `.tif` s'ouvrent dans QGIS.
+
+### 2. Analyser les rotations (`rpg_rotations.py`)
+```bash
+python rpg_rotations.py                      # par groupe de cultures, enchaînements sur 3 ans
+python rpg_rotations.py --k 4 --top 30       # enchaînements sur 4 ans, 30 premiers par région
+python rpg_rotations.py --niveau culture     # au niveau du code culture
+```
+Les résultats sont écrits en CSV dans `resultats/`, par région et pour la France entière :
+
+| Fichier | Contenu |
+|---|---|
+| `transitions_par_region.csv` | surface passant de la culture A (année N) à la culture B (année N+1) |
+| `matrice_transitions_moyenne_france.csv` | matrice de transition moyenne (ha/an) |
+| `sequences_<k>ans_par_region.csv` | enchaînements sur k ans les plus fréquents |
+| `sequences_completes_par_region.csv` | séquences sur toute la période les plus fréquentes |
+| `indicateurs_par_region.csv` | part de surfaces permanentes, monoculture, diversité des cultures |
+| `verification_surfaces.csv` | surface par culture et par année (à comparer aux statistiques officielles) |
+
+Les séquences composées uniquement de surfaces permanentes (prairies permanentes, estives, vignes, vergers...) sont exclues des classements ; ajoutez `--garder-permanentes` pour les conserver. Les libellés proviennent des référentiels `data/REF_CULTURES_*.csv`.
+
+**Limite** : avec une grille de 100 m, une parcelle de moins de 1 ha peut tomber entre deux points. Les surfaces totales restent justes en moyenne, mais les cultures pratiquées sur de très petites parcelles (maraîchage, par exemple) sont estimées de façon moins précise. Pour une région, on peut utiliser `--res 50`.
+
 ## Structure (simplifiée)
 ```
 .

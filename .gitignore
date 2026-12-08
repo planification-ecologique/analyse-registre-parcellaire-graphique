@@ -1,4 +1,6 @@
 .DS_Store
-/data
+/data/*
+!/data/REF_*.csv
+/resultats
 /__pycache__
 /.venv
