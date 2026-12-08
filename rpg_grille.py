@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Construit une grille de points (un "raster") de la culture principale du RPG,
-année par année, sur la France métropolitaine.
+Construit une grille de points (un "raster") de la culture principale et des
+cultures dérobées du RPG, année par année, sur la France métropolitaine.
 
 Pourquoi une grille ? Les ID_PARCEL ne sont pas stables d'une année à l'autre
 et les parcelles sont redécoupées : au lieu d'apparier des parcelles, on relève
@@ -11,13 +11,17 @@ permet de suivre des séquences de cultures sur autant d'années que voulu.
 Pour chaque année et chaque région :
   1. télécharge l'archive régionale depuis data.geopf.fr (IGN),
   2. n'extrait que la couche des parcelles,
-  3. "brûle" le code culture de chaque parcelle dans la grille nationale,
+  3. "brûle" le code culture et les cultures dérobées (CULTURE_D1, CULTURE_D2)
+     de chaque parcelle dans la grille nationale,
   4. supprime l'archive et les fichiers extraits.
 
 Sorties (dans data/grille/) :
-  - rpg_<res>m_<année>.tif  : identifiant de culture par pixel (0 = pas de parcelle)
-  - region_<res>m.tif       : numéro de région par pixel (voir REGIONS)
-  - codes.csv               : correspondance identifiant -> CODE_CULTU -> CODE_GROUP
+  - rpg_<res>m_<année>.tif       : identifiant de culture principale par pixel (0 = pas de parcelle)
+  - derobee1_<res>m_<année>.tif  : identifiant de la 1re culture dérobée (0 = aucune)
+  - derobee2_<res>m_<année>.tif  : identifiant de la 2e culture dérobée (0 = aucune)
+  - region_<res>m.tif            : numéro de région par pixel (voir REGIONS)
+  - codes.csv                    : identifiant -> CODE_CULTU -> CODE_GROUP (culture principale)
+  - codes_derobees.csv           : identifiant -> code de culture dérobée
   - avancement.json         : couples (année, région) déjà traités (reprise possible)
 
 Exemples :
@@ -176,18 +180,18 @@ def extraire_parcelles(archive: Path, dest: Path) -> Path:
 # Codes culture
 # --------------------------------------------------------------------------- #
 class Codes:
-    """Correspondance stable CODE_CULTU <-> identifiant entier (1..65535)."""
+    """Correspondance stable code culture <-> identifiant entier (1..65535)."""
 
-    def __init__(self, chemin: Path):
-        self.chemin = chemin
+    def __init__(self, chemin: Path, colonne: str = "CODE_CULTU", avec_groupe: bool = True):
+        self.chemin, self.colonne, self.avec_groupe = chemin, colonne, avec_groupe
         if chemin.exists():
-            df = pd.read_csv(chemin, dtype={"CODE_CULTU": str, "CODE_GROUP": "Int64"})
-            self.id_par_code = dict(zip(df.CODE_CULTU, df.ID))
-            self.groupe = dict(zip(df.CODE_CULTU, df.CODE_GROUP))
+            df = pd.read_csv(chemin, dtype={colonne: str, "CODE_GROUP": "Int64"})
+            self.id_par_code = dict(zip(df[colonne], df.ID))
+            self.groupe = dict(zip(df[colonne], df.CODE_GROUP)) if avec_groupe else {}
         else:
             self.id_par_code, self.groupe = {}, {}
 
-    def ids(self, codes: pd.Series, groupes: pd.Series | None) -> np.ndarray:
+    def ids(self, codes: pd.Series, groupes: pd.Series | None = None) -> np.ndarray:
         codes = codes.fillna("").astype(str).str.strip().str.upper()
         for code in codes.unique():
             if code and code not in self.id_par_code:
@@ -202,9 +206,12 @@ class Codes:
     def enregistrer(self) -> None:
         df = pd.DataFrame(
             [(i, c, self.groupe.get(c)) for c, i in self.id_par_code.items()],
-            columns=["ID", "CODE_CULTU", "CODE_GROUP"],
+            columns=["ID", self.colonne, "CODE_GROUP"],
         ).sort_values("ID")
-        df["CODE_GROUP"] = df["CODE_GROUP"].astype("Int64")
+        if self.avec_groupe:
+            df["CODE_GROUP"] = df["CODE_GROUP"].astype("Int64")
+        else:
+            df = df.drop(columns="CODE_GROUP")
         df.to_csv(self.chemin, index=False)
 
 
@@ -246,9 +253,10 @@ class Grille:
         return Window(c0, r0, c1 - c0, r1 - r0)
 
 
-def bruler_parcelles(chemin: Path, grille: Grille, codes: Codes,
-                     cultures: np.ndarray, regions: np.ndarray, region_id: int) -> int:
-    """Écrit la culture de chaque parcelle au centre des pixels qu'elle couvre."""
+def bruler_parcelles(chemin: Path, grille: Grille, codes: Codes, codes_der: Codes,
+                     couches: dict[str, np.ndarray], regions: np.ndarray, region_id: int) -> tuple[int, bool]:
+    """Écrit la culture principale et les cultures dérobées de chaque parcelle au centre
+    des pixels qu'elle couvre. Renvoie (nombre de parcelles, présence de cultures dérobées)."""
     couche = next(
         (nom for nom, _ in pyogrio.list_layers(chemin) if "parcel" in nom.lower()),
         pyogrio.list_layers(chemin)[0][0],
@@ -257,14 +265,18 @@ def bruler_parcelles(chemin: Path, grille: Grille, codes: Codes,
     champs = {f.upper(): f for f in info["fields"]}
     if "CODE_CULTU" not in champs:
         raise SystemExit(f"Pas de colonne CODE_CULTU dans {chemin} : {list(info['fields'])}")
-    colonnes = [champs["CODE_CULTU"]] + ([champs["CODE_GROUP"]] if "CODE_GROUP" in champs else [])
+    optionnels = [c for c in ("CODE_GROUP", "CULTURE_D1", "CULTURE_D2") if c in champs]
+    colonnes = [champs[c] for c in ["CODE_CULTU"] + optionnels]
 
     fen = grille.fenetre(info["total_bounds"])
     r0, c0, h, w = int(fen.row_off), int(fen.col_off), int(fen.height), int(fen.width)
     transform_fen = rasterio.windows.transform(fen, grille.transform)
-    local = np.zeros((h, w), dtype=np.uint16)
 
+    # On place le numéro de chaque parcelle (1..n) sur la grille, puis on en déduit
+    # ses attributs avec des tables de correspondance : un seul passage sur les géométries.
     n = info["features"]
+    numero = np.zeros((h, w), dtype=np.int32)
+    table = {nom: np.zeros(n + 1, dtype=np.uint16) for nom in couches}
     for debut in range(0, n, TAILLE_LOT):
         gdf = pyogrio.read_dataframe(
             chemin, layer=couche, columns=colonnes,
@@ -272,17 +284,22 @@ def bruler_parcelles(chemin: Path, grille: Grille, codes: Codes,
         )
         if gdf.crs is not None and gdf.crs.to_epsg() != 2154:
             gdf = gdf.to_crs(2154)
-        ids = codes.ids(gdf[champs["CODE_CULTU"]],
-                        gdf[champs["CODE_GROUP"]] if "CODE_GROUP" in champs else None)
-        garder = (ids > 0) & gdf.geometry.notna().to_numpy()
-        formes = zip(gdf.geometry.to_numpy()[garder], ids[garder])
-        # all_touched=False : un pixel prend la culture de la parcelle qui contient son centre
-        rasterize(formes, out=local, transform=transform_fen, all_touched=False)
+        num = np.arange(debut + 1, debut + len(gdf) + 1, dtype=np.int32)
+        table["culture"][num] = codes.ids(gdf[champs["CODE_CULTU"]],
+                                          gdf[champs["CODE_GROUP"]] if "CODE_GROUP" in champs else None)
+        for i in (1, 2):
+            if f"CULTURE_D{i}" in champs:
+                table[f"derobee{i}"][num] = codes_der.ids(gdf[champs[f"CULTURE_D{i}"]])
+        garder = (table["culture"][num] > 0) & gdf.geometry.notna().to_numpy()
+        formes = zip(gdf.geometry.to_numpy()[garder], num[garder])
+        # all_touched=False : un pixel prend la parcelle qui contient son centre
+        rasterize(formes, out=numero, transform=transform_fen, all_touched=False)
 
-    rempli = local > 0
-    cultures[r0:r0 + h, c0:c0 + w][rempli] = local[rempli]
+    rempli = numero > 0
+    for nom, arr in couches.items():
+        arr[r0:r0 + h, c0:c0 + w][rempli] = table[nom][numero[rempli]]
     regions[r0:r0 + h, c0:c0 + w][rempli] = region_id
-    return n
+    return n, "CULTURE_D1" in champs
 
 
 def main() -> None:
@@ -307,9 +324,10 @@ def main() -> None:
     args.sortie.mkdir(parents=True, exist_ok=True)
     grille = Grille(args.res)
     codes = Codes(args.sortie / "codes.csv")
+    codes_der = Codes(args.sortie / "codes_derobees.csv", colonne="CODE_DEROBEE", avec_groupe=False)
     avancement_path = args.sortie / "avancement.json"
     avancement = json.loads(avancement_path.read_text()) if avancement_path.exists() else {}
-    cle_res = str(args.res)
+    cle_res = f"{args.res}+derobees"  # les grilles sans cultures dérobées sont refaites
     fait = set(map(tuple, avancement.get(cle_res, [])))
 
     region_path = args.sortie / f"region_{args.res}m.tif"
@@ -325,8 +343,12 @@ def main() -> None:
         if not a_faire:
             print(f"{annee} : déjà traité")
             continue
-        culture_path = args.sortie / f"rpg_{args.res}m_{annee}.tif"
-        cultures_arr = grille.charger(culture_path, np.uint16)
+        chemins = {
+            "culture": args.sortie / f"rpg_{args.res}m_{annee}.tif",
+            "derobee1": args.sortie / f"derobee1_{args.res}m_{annee}.tif",
+            "derobee2": args.sortie / f"derobee2_{args.res}m_{annee}.tif",
+        }
+        couches = {nom: grille.charger(chemin, np.uint16) for nom, chemin in chemins.items()}
 
         for region in a_faire:
             ressource = choisir_ressource(titres, annee, region)
@@ -349,18 +371,22 @@ def main() -> None:
                 for f in tmp.glob("*.7z*"):
                     f.unlink()  # libère la place avant la lecture
                 t0 = time.time()
-                n = bruler_parcelles(couche, grille, codes, cultures_arr, regions_arr, REGION_ID[region])
-                print(f"    {n} parcelles placées sur la grille en {time.time() - t0:.0f} s")
+                n, avec_der = bruler_parcelles(couche, grille, codes, codes_der, couches,
+                                               regions_arr, REGION_ID[region])
+                print(f"    {n} parcelles placées sur la grille en {time.time() - t0:.0f} s"
+                      + ("" if avec_der else " (pas de cultures dérobées dans ce millésime)"))
 
             # Enregistrement après chaque région : on peut interrompre et reprendre
-            grille.enregistrer(culture_path, cultures_arr)
+            for nom, chemin in chemins.items():
+                grille.enregistrer(chemin, couches[nom])
             grille.enregistrer(region_path, regions_arr)
             codes.enregistrer()
+            codes_der.enregistrer()
             fait.add((annee, region))
             avancement[cle_res] = sorted(fait)
             avancement_path.write_text(json.dumps(avancement, indent=1))
 
-        del cultures_arr
+        del couches
 
     print("Terminé.")
 

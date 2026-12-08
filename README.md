@@ -54,7 +54,7 @@ jupyter lab notebook/RPG.ipynb
 Les `ID_PARCEL` ne sont pas stables d'une année à l'autre : un même numéro désigne presque toujours un autre terrain l'année suivante (seule exception mesurée : 2023 → 2024). De plus, une partie des parcelles est redécoupée ou fusionnée chaque année. Pour suivre les cultures sur 10 ans, on relève donc la culture déclarée à des **emplacements fixes** : le centre de chaque case d'une grille de 100 m (1 pixel = 1 ha) sur la France métropolitaine.
 
 ### 1. Construire la grille (`rpg_grille.py`)
-Télécharge les fichiers RPG régionaux de l'IGN un par un, place la culture de chaque parcelle sur la grille, puis supprime l'archive. Il faut au plus ~3 Go de libre pendant le traitement, et la grille finale pèse quelques dizaines de Mo par année.
+Télécharge les fichiers RPG régionaux de l'IGN un par un, place sur la grille la culture principale de chaque parcelle et ses cultures dérobées (`CULTURE_D1`, `CULTURE_D2`), puis supprime l'archive. Il faut au plus ~3 Go de libre pendant le traitement, et la grille finale pèse quelques dizaines de Mo par année.
 
 ```bash
 source .venv/bin/activate
@@ -68,7 +68,7 @@ python rpg_grille.py --annees 2021-2025 --regions R24
 python rpg_grille.py --annees 2016-2025
 ```
 
-Le script peut être interrompu et relancé : il reprend là où il s'était arrêté (`data/grille/avancement.json`). Sorties dans `data/grille/` : `rpg_100m_<année>.tif` (culture par pixel), `region_100m.tif` et `codes.csv`. Les fichiers `.tif` s'ouvrent dans QGIS.
+Le script peut être interrompu et relancé : il reprend là où il s'était arrêté (`data/grille/avancement.json`). Sorties dans `data/grille/` : `rpg_100m_<année>.tif` (culture principale par pixel), `derobee1_100m_<année>.tif` et `derobee2_100m_<année>.tif` (cultures dérobées), `region_100m.tif`, `codes.csv` et `codes_derobees.csv`. Les fichiers `.tif` s'ouvrent dans QGIS.
 
 ### 2. Analyser les rotations (`rpg_rotations.py`)
 ```bash
@@ -86,6 +86,8 @@ Les résultats sont écrits en CSV dans `resultats/`, par région et pour la Fra
 | `sequences_completes_par_region.csv` | séquences sur toute la période les plus fréquentes |
 | `indicateurs_par_region.csv` | part de surfaces permanentes, monoculture, diversité des cultures |
 | `verification_surfaces.csv` | surface par culture et par année (à comparer aux statistiques officielles) |
+| `couverts_par_culture.csv` | pour chaque culture principale, surface déclarée avec au moins une culture dérobée (et avec deux), part en % |
+| `derobees_par_region.csv` | surface de chaque culture dérobée déclarée, par année |
 
 Les séquences composées uniquement de surfaces permanentes (prairies permanentes, estives, vignes, vergers...) sont exclues des classements ; ajoutez `--garder-permanentes` pour les conserver. Les libellés proviennent des référentiels `data/REF_CULTURES_*.csv`.
 

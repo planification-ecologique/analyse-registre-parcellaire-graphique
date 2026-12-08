@@ -13,6 +13,8 @@ Sorties (dans resultats/) :
   - sequences_completes_par_region.csv : séquences sur toute la période les plus fréquentes
   - indicateurs_par_region.csv       : surface suivie, diversité, monoculture...
   - verification_surfaces.csv        : surface par groupe et par année (contrôle)
+  - couverts_par_culture.csv         : part de chaque culture principale déclarée avec une culture dérobée
+  - derobees_par_region.csv          : surface de chaque culture dérobée déclarée, par année
 
 Exemples :
   python rpg_rotations.py                          # toutes les années disponibles, par groupe de cultures
@@ -56,7 +58,7 @@ def charger_libelles(niveau: str, codes: pd.DataFrame) -> dict[int, str]:
 
 
 def charger_pile(dossier: Path, res: int, annees: list[int], niveau: str, codes: pd.DataFrame):
-    """Renvoie (regions, valeurs[n_pixels, n_annees]) pour les pixels agricoles."""
+    """Renvoie (idx, regions, valeurs[n_pixels, n_annees]) pour les pixels agricoles."""
     with rasterio.open(dossier / f"region_{res}m.tif") as src:
         regions = src.read(1)
     masque = regions > 0
@@ -75,7 +77,17 @@ def charger_pile(dossier: Path, res: int, annees: list[int], niveau: str, codes:
     for j, annee in enumerate(annees):
         with rasterio.open(dossier / f"rpg_{res}m_{annee}.tif") as src:
             valeurs[:, j] = conv[src.read(1).ravel()[idx]]
-    return regions, valeurs
+    return idx, regions, valeurs
+
+
+def libelles_derobees(codes_der: pd.DataFrame) -> dict[int, str]:
+    lib = {}
+    for f, col_code, col_lib in [("REF_CULTURES_2025.csv", "CODE", "LIBELLE_CULTURE"),
+                                 ("REF_CULTURES_DEROBEES_2025.csv", "CODE_CULTURE_DEROBEE", "LIBELLE_CULTURE_DEROBEE")]:
+        if (DATA_DIR / f).exists():
+            ref = pd.read_csv(DATA_DIR / f, sep=";", dtype=str).drop_duplicates(col_code, keep="last")
+            lib.update(zip(ref[col_code], ref[col_lib]))
+    return {int(i): f"{c} {lib.get(c, '')}".strip() for i, c in zip(codes_der.ID, codes_der.CODE_DEROBEE)}
 
 
 def compter(regions: np.ndarray, colonnes: np.ndarray) -> pd.DataFrame:
@@ -130,7 +142,7 @@ def main() -> None:
     args.sortie.mkdir(parents=True, exist_ok=True)
 
     print(f"Chargement de la grille ({annees[0]}-{annees[-1]}, niveau {args.niveau})...")
-    regions, valeurs = charger_pile(args.grille, args.res, annees, args.niveau, codes)
+    idx, regions, valeurs = charger_pile(args.grille, args.res, annees, args.niveau, codes)
     print(f"{regions.size:,} pixels agricoles (≈ {regions.size * ha:,.0f} ha)")
 
     # 0) Contrôle : surface par valeur et par année
@@ -214,6 +226,64 @@ def main() -> None:
     ind_r[["part_permanente_pct", "part_monoculture_hors_permanentes_pct"]] *= 100
     ind_r.index = ind_r.index.map(NOM_REGION)
     ind_r.round(2).to_csv(args.sortie / "indicateurs_par_region.csv")
+
+    # 5) Cultures dérobées (si la grille les contient)
+    if (args.grille / "codes_derobees.csv").exists():
+        codes_der = pd.read_csv(args.grille / "codes_derobees.csv", dtype={"CODE_DEROBEE": str})
+        lib_der = libelles_derobees(codes_der)
+        par_culture, especes = [], []
+        for j, annee in enumerate(annees):
+            chemins = [args.grille / f"derobee{i}_{args.res}m_{annee}.tif" for i in (1, 2)]
+            if not all(c.exists() for c in chemins):
+                continue
+            d1, d2 = [], []
+            for c, d in zip(chemins, (d1, d2)):
+                with rasterio.open(c) as src:
+                    d.append(src.read(1).ravel()[idx])
+            d1, d2 = d1[0], d2[0]
+            if not d1.any():
+                continue  # millésime sans cultures dérobées
+            cult = valeurs[:, j]
+            df = pd.DataFrame({"region": regions, "culture": cult, "couvert": d1 > 0, "deux": d2 > 0})
+            df = df[df.culture > 0]
+            g = df.groupby(["region", "culture"]).agg(surface=("couvert", "size"),
+                                                      avec_couvert=("couvert", "sum"),
+                                                      avec_2_couverts=("deux", "sum")).reset_index()
+            g["annee"] = annee
+            par_culture.append(g)
+            for d in (d1, d2):
+                e = pd.DataFrame({"region": regions, "derobee": d})
+                e = e[e.derobee > 0].value_counts().rename("n").reset_index()
+                e["annee"] = annee
+                especes.append(e)
+        if par_culture:
+            pc = pd.concat(par_culture)
+            pc["culture"] = pc.culture.map(lib)
+            pc["region"] = pc.region.map(NOM_REGION)
+            cles = ["region", "annee", "culture"]
+            pc = pc.groupby(cles, as_index=False)[["surface", "avec_couvert", "avec_2_couverts"]].sum()
+            tout = pc.groupby(["region", "annee"], as_index=False)[["surface", "avec_couvert", "avec_2_couverts"]].sum()
+            tout["culture"] = "Toutes cultures"
+            pc = pd.concat([pc, tout])
+            fr = pc.groupby(["annee", "culture"], as_index=False)[["surface", "avec_couvert", "avec_2_couverts"]].sum()
+            fr["region"] = "France métropolitaine"
+            pc = pd.concat([pc, fr])
+            pc[["surface", "avec_couvert", "avec_2_couverts"]] *= ha
+            pc["part_avec_couvert_%"] = 100 * pc.avec_couvert / pc.surface
+            pc = pc.rename(columns={"surface": "surface_ha", "avec_couvert": "avec_couvert_ha",
+                                    "avec_2_couverts": "avec_2_couverts_ha"})
+            pc.sort_values(["region", "annee", "surface_ha"], ascending=[True, True, False]).round(1) \
+                .to_csv(args.sortie / "couverts_par_culture.csv", index=False)
+
+            es = pd.concat(especes).groupby(["region", "annee", "derobee"], as_index=False).n.sum()
+            es["surface_ha"] = es.n * ha
+            es["derobee"] = es.derobee.map(lib_der)
+            es["region"] = es.region.map(NOM_REGION)
+            es = ajouter_france(es[["region", "annee", "derobee", "surface_ha"]], ["annee", "derobee"])
+            es.sort_values(["region", "annee", "surface_ha"], ascending=[True, True, False]).round(1) \
+                .to_csv(args.sortie / "derobees_par_region.csv", index=False)
+            annees_der = sorted(pc.annee.unique())
+            print(f"Cultures dérobées analysées pour {annees_der[0]}-{annees_der[-1]}")
 
     print(f"Résultats écrits dans {args.sortie}/")
     print(top_par_region(seqs, 5).round(1).to_string(index=False))
