@@ -88,6 +88,17 @@ Les résultats sont écrits en CSV dans `resultats/`, par région et pour la Fra
 | `verification_surfaces.csv` | surface par culture et par année (à comparer aux statistiques officielles) |
 | `couverts_par_culture.csv` | pour chaque culture principale, surface déclarée avec au moins une culture dérobée (et avec deux), part en % |
 | `derobees_par_region.csv` | surface de chaque culture dérobée déclarée, par année |
+| `couverts_typologie_par_region.csv` | typologie des couverts déclarés, reprise de l'ancien script `Analyse donnee couverts.py` : mélanges CIPAN, couverts « recherchés » (avec légumineuse, CIE), biomasse forte ou faible, par année |
+| `couverts_couples_par_region.csv` | 40 mélanges d'espèces de couverts les plus étendus, par région et par année |
+| `familles_rotation_par_region.csv` | familles de rotation : séquences regroupées quel que soit l'ordre des cultures (blé – orge – colza, blé – maïs, prairies permanentes, légumes...) |
+| `familles_exemples_<k>ans_france.csv` | enchaînements sur k ans les plus fréquents dans chaque famille |
+| `intercultures_par_region.csv` | pour chaque paire d'années, surface où un couvert d'hiver ou d'été peut s'intercaler, où l'interculture est trop courte, et surface où une culture dérobée a réellement été déclarée |
+
+Deux référentiels modifiables servent à ces analyses :
+- `data/calendrier_cultures.csv` : mois de semis et de récolte indicatifs par code culture (à défaut, par groupe). Un couvert d'hiver est possible quand la culture suivante est semée au printemps, un couvert d'été quand elle est semée à l'automne au moins 2 mois après la récolte.
+- `data/glossaire_couverts.csv` : classement des espèces de couverts (légumineuse, piège à nitrates, CIE, biomasse), sur le modèle du glossaire de l'ancien script. **Les valeurs sont proposées et restent à valider** : le glossaire d'origine n'est pas dans le dépôt.
+
+Les cultures dérobées du RPG ne recensent que les couverts déclarés : surtout ceux comptés comme surfaces d'intérêt écologique jusqu'en 2022, beaucoup moins ensuite. Le millésime 2025 n'en contient pas.
 
 Les séquences composées uniquement de surfaces permanentes (prairies permanentes, estives, vignes, vergers...) sont exclues des classements ; ajoutez `--garder-permanentes` pour les conserver. Les libellés proviennent des référentiels `data/REF_CULTURES_*.csv`.
 
@@ -98,11 +109,13 @@ Les séquences composées uniquement de surfaces permanentes (prairies permanent
 ### 3. Visualiser (`notebook/rotations.ipynb`)
 Le notebook lit `resultats/` et `data/grille/`. Il ne refait aucun calcul lourd et s'exécute en quelques secondes. Choisis la région dans la deuxième cellule, puis lance *Run All* :
 - chiffres clés de la région ;
-- enchaînements les plus fréquents (barres) ;
+- familles de rotation les plus étendues, puis enchaînements les plus fréquents (barres) ;
 - flux de cultures d'une année à l'autre (diagramme de Sankey) ;
 - évolution des surfaces par groupe de cultures ;
 - cartes des types de rotation (prairies, céréales et oléagineux, maïs, etc.) en mailles de 5 km ;
 - cartes de synthèse : type de rotation dominant et culture dominante dans chaque maille ;
+- intercultures : surfaces où un couvert d'hiver ou d'été pourrait s'intercaler, et part réellement couverte ;
+- couverts déclarés : types de couverts, biomasse, espèces et mélanges, part de chaque culture suivie d'un couvert ;
 - comparaison des régions.
 
 ```bash

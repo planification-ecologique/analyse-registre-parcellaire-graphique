@@ -1,0 +1,49 @@
+code_culture;libelle;famille;LEGUMINEUSE;OK CIPAN;OK CIE;OK CIMS;BIOMASSE 0-1;BIOMASSE 1-4
+DMD;Moutarde;Crucifère;0;1;0;1;1;3
+DVN;Avoine;Graminée;0;1;1;1;1;3
+DTR;Trèfle;Légumineuse;1;0;0;1;0;2
+DPH;Phacélie;Hydrophyllacée;0;1;0;1;1;3
+DVS;Vesce;Légumineuse;1;0;1;1;1;3
+DRG;Ray-grass;Graminée;0;1;1;1;0;2
+DRD;Radis (fourrager, chinois);Crucifère;0;1;0;1;1;4
+DFV;Féverole;Légumineuse;1;0;1;1;1;4
+DCZ;Colza;Crucifère;0;1;0;1;1;3
+DPS;Pois;Légumineuse;1;0;1;1;1;3
+DSG;Seigle;Graminée;0;1;1;1;1;4
+DMH;Moha;Graminée;0;0;1;1;1;3
+DSR;Sarrasin;Polygonacée;0;0;0;1;0;2
+DTN;Tournesol;Astéracée;0;0;1;1;1;3
+DLL;Lentille;Légumineuse;1;0;0;1;0;1
+DSF;Sorgho fourrager;Graminée;0;0;1;1;1;4
+DLN;Lin;Linacée;0;0;0;1;0;1
+DNT;Navette;Crucifère;0;1;0;1;1;3
+DFN;Fenugrec;Légumineuse;1;0;0;1;0;1
+DNG;Nyger;Astéracée;0;0;0;1;0;2
+DLZ;Luzerne cultivée;Légumineuse;1;0;0;1;0;2
+DNV;Navet;Crucifère;0;1;0;1;1;3
+DFT;Fétuque;Graminée;0;0;0;1;0;1
+DCF;Chou fourrager;Crucifère;0;0;0;1;1;3
+DSH;Sous-semis d'herbe ou de légumineuses;Autre;0;0;0;1;0;1
+DDC;Dactyle;Graminée;0;0;0;1;0;1
+DML;Millet jaune, perlé;Graminée;0;0;1;1;0;2
+DCM;Cameline;Crucifère;0;0;0;1;0;2
+DSJ;Soja;Légumineuse;1;0;0;1;0;2
+DGS;Gesse cultivée;Légumineuse;1;0;0;1;0;2
+DNR;Culture non répertoriée;Autre;0;0;0;0;0;0
+DLT;Lotier corniculé;Légumineuse;1;0;0;1;0;1
+DMT;Mélilot;Légumineuse;1;0;0;1;0;2
+DPT;Pâturin commun;Graminée;0;0;0;1;0;1
+DSN;Sainfoin;Légumineuse;1;0;0;1;0;2
+DRQ;Roquette;Crucifère;0;0;0;1;0;2
+DCI;Culture identique;Autre;0;0;0;0;0;0
+DLP;Lupin (blanc, bleu, jaune);Légumineuse;1;0;0;1;0;2
+DBM;Brome;Graminée;0;0;0;1;0;2
+DFL;Fléole;Graminée;0;0;0;1;0;1
+DBR;Bourrache;Boraginacée;0;0;0;1;0;2
+DPC;Pois chiche;Légumineuse;1;0;0;1;0;1
+DXF;X-Festulolium;Graminée;0;0;1;1;0;2
+DMN;Minette;Légumineuse;1;0;0;1;0;1
+DSD;Serradelle;Légumineuse;1;0;0;1;0;1
+DCR;Cresson alénois;Crucifère;0;0;0;1;0;1
+ZZZ;Culture inconnue;Autre;0;0;0;0;0;0
+CSO;Culture dérobée sans objet;Autre;0;0;0;0;0;0

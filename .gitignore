@@ -1,6 +1,8 @@
 .DS_Store
 /data/*
 !/data/REF_*.csv
+!/data/calendrier_cultures.csv
+!/data/glossaire_couverts.csv
 /resultats
 /__pycache__
 /.venv

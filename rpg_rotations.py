@@ -15,6 +15,15 @@ Sorties (dans resultats/) :
   - verification_surfaces.csv        : surface par groupe et par année (contrôle)
   - couverts_par_culture.csv         : part de chaque culture principale déclarée avec une culture dérobée
   - derobees_par_region.csv          : surface de chaque culture dérobée déclarée, par année
+  - couverts_typologie_par_region.csv : typologie des couverts déclarés (CIPAN, couvert recherché,
+                                       légumineuses, biomasse...), selon data/glossaire_couverts.csv
+  - couverts_couples_par_region.csv  : couples d'espèces de couverts les plus étendus
+  - familles_rotation_par_region.csv : familles de rotation (séquences regroupées quel que soit l'ordre :
+                                       blé-orge-colza, blé-maïs, prairies permanentes, légumes...)
+  - familles_exemples_<k>ans_france.csv : enchaînements les plus fréquents dans chaque famille
+  - intercultures_par_region.csv     : entre deux années, surface où un couvert d'été ou d'hiver
+                                       peut s'intercaler (data/calendrier_cultures.csv) et surface
+                                       où une culture dérobée a été déclarée
 
 Exemples :
   python rpg_rotations.py                          # toutes les années disponibles, par groupe de cultures
@@ -57,27 +66,225 @@ def charger_libelles(niveau: str, codes: pd.DataFrame) -> dict[int, str]:
     return {int(i): f"{c} {lib.get(c, '')}".strip() for i, c in zip(codes.ID, codes.CODE_CULTU)}
 
 
-def charger_pile(dossier: Path, res: int, annees: list[int], niveau: str, codes: pd.DataFrame):
-    """Renvoie (idx, regions, valeurs[n_pixels, n_annees]) pour les pixels agricoles."""
+def charger_pile(dossier: Path, res: int, annees: list[int], codes: pd.DataFrame):
+    """Renvoie (idx, regions, ids[n_pixels, n_annees], groupes[n_pixels, n_annees]) pour les pixels agricoles.
+
+    ids : identifiant de culture de codes.csv (0 = rien) ; groupes : groupe de cultures correspondant."""
     with rasterio.open(dossier / f"region_{res}m.tif") as src:
         regions = src.read(1)
     masque = regions > 0
     idx = np.flatnonzero(masque)
     regions = regions.ravel()[idx]
 
-    # Table de conversion identifiant culture -> valeur analysée (groupe ou culture)
-    n_max = int(codes.ID.max()) + 1
-    conv = np.zeros(n_max, dtype=np.int16)
-    if niveau == "groupe":
-        conv[codes.ID.to_numpy()] = codes.CODE_GROUP.fillna(0).astype(int).to_numpy()
-    else:
-        conv[codes.ID.to_numpy()] = codes.ID.to_numpy()
-
-    valeurs = np.zeros((idx.size, len(annees)), dtype=np.int16)
+    ids = np.zeros((idx.size, len(annees)), dtype=np.uint16)
     for j, annee in enumerate(annees):
         with rasterio.open(dossier / f"rpg_{res}m_{annee}.tif") as src:
-            valeurs[:, j] = conv[src.read(1).ravel()[idx]]
-    return idx, regions, valeurs
+            ids[:, j] = src.read(1).ravel()[idx]
+    groupes = groupe_par_id(codes)[ids]
+    return idx, regions, ids, groupes
+
+
+def groupe_par_id(codes: pd.DataFrame) -> np.ndarray:
+    conv = np.zeros(int(codes.ID.max()) + 1, dtype=np.int16)
+    conv[codes.ID.to_numpy()] = codes.CODE_GROUP.fillna(0).astype(int).to_numpy()
+    return conv
+
+
+# ---------------------------------------------------------------------------
+# Familles de rotations : on regroupe les séquences qui contiennent les mêmes
+# cultures, quel que soit leur ordre (blé-orge-colza = orge-colza-blé...).
+# ---------------------------------------------------------------------------
+GROUPE_COMPOSANTE = {17: "PP", 18: "PP", 21: "VIG", 20: "ARB", 22: "ARB", 23: "ARB", 26: "ARB",
+                     16: "PT", 19: "PT", 11: "GEL", 28: "DIV", 14: "RIZ", 25: "LEG", 9: "IND", 24: "IND",
+                     2: "MAIS", 1: "BLE", 3: "ORGE", 4: "AC", 5: "COLZA", 6: "TRN", 7: "OLEAG", 8: "PROT", 15: "PROT"}
+COMPOSANTES = list(dict.fromkeys(GROUPE_COMPOSANTE.values()))
+# Familles définies par une règle, testées dans cet ordre (part des années observées)
+FAMILLES_REGLES = [
+    ("Prairies permanentes et estives", lambda p: p["PP"] >= .5),
+    ("Vignes", lambda p: p["VIG"] >= .5),
+    ("Vergers, fruits à coque, oliviers", lambda p: p["ARB"] >= .5),
+    ("Divers (bordures, surfaces non exploitées)", lambda p: p["DIV"] >= .5),
+    ("Jachère", lambda p: p["GEL"] >= .5),
+    ("Prairies temporaires et maïs", lambda p: (p["PT"] >= .5) & (p["MAIS"] >= .2)),
+    ("Prairies temporaires et fourrages", lambda p: p["PT"] >= .5),
+    ("Riz", lambda p: p["RIZ"] >= .5),
+    ("Légumes en rotation", lambda p: p["LEG"] >= .2),
+    ("Maïs en quasi-monoculture", lambda p: p["MAIS"] >= .7),
+]
+# Sinon : famille nommée par ses (au plus 3) cultures principales présentes ≥ 20 % des années
+GRANDES_CULTURES = {"BLE": "blé", "ORGE": "orge", "AC": "autres céréales", "MAIS": "maïs", "COLZA": "colza",
+                    "TRN": "tournesol", "OLEAG": "soja et autres oléagineux", "PROT": "protéagineux",
+                    "IND": "betterave et cult. industrielles", "PT": "prairie temporaire"}
+SEUIL_COMPOSANTE = 0.2
+CODE_COMBINAISON = 1000
+
+
+def libelle_combinaison(masque: int) -> str:
+    noms = [n for i, n in enumerate(GRANDES_CULTURES.values()) if masque >> i & 1]
+    if not noms:
+        return "Grandes cultures sans culture principale (≥ 20 %)"
+    texte = " – ".join(noms) if len(noms) > 1 else f"{noms[0]} majoritaire"
+    return texte[0].upper() + texte[1:]
+
+
+def familles_rotation(groupes: np.ndarray, min_annees: int) -> tuple[np.ndarray, dict[int, str]]:
+    """Famille de rotation de chaque pixel (0 = observé moins de min_annees ans)."""
+    lut = np.zeros(32, np.uint8)
+    for g, c in GROUPE_COMPOSANTE.items():
+        lut[g] = COMPOSANTES.index(c) + 1
+    comp = lut[groupes]
+    nobs = (groupes > 0).sum(axis=1)
+    nobs_f = np.maximum(nobs, 1).astype(np.float32)
+    cnt = {c: (comp == i + 1).sum(axis=1, dtype=np.uint8) for i, c in enumerate(COMPOSANTES)}
+    del comp
+    parts = {c: n / nobs_f for c, n in cnt.items()}
+
+    famille = np.zeros(groupes.shape[0], np.int32)
+    libelles = {}
+    reste = np.ones(groupes.shape[0], bool)
+    for code, (nom, regle) in enumerate(FAMILLES_REGLES, start=1):
+        m = reste & regle(parts)
+        famille[m] = code
+        reste &= ~m
+        libelles[code] = nom
+
+    # Combinaisons de grandes cultures : 3 cultures les plus fréquentes parmi celles ≥ 20 %
+    gc = list(GRANDES_CULTURES)
+    sel = np.flatnonzero(reste)
+    m = np.stack([cnt[c][sel] for c in gc], axis=1)
+    rang = np.argsort(np.argsort(-m.astype(np.int16), axis=1, kind="stable"), axis=1)
+    garde = (rang < 3) & (m >= SEUIL_COMPOSANTE * nobs[sel, None])
+    masque = (garde * (1 << np.arange(len(gc)))).sum(axis=1)
+    famille[sel] = CODE_COMBINAISON + masque
+    for mq in np.unique(masque):
+        libelles[CODE_COMBINAISON + int(mq)] = libelle_combinaison(int(mq))
+
+    famille[nobs < min_annees] = 0
+    return famille, libelles
+
+
+# ---------------------------------------------------------------------------
+# Intercultures : d'après les dates de semis et de récolte, un couvert peut-il
+# s'intercaler entre la culture de l'année N et celle de l'année N+1 ?
+# ---------------------------------------------------------------------------
+CATEGORIES_INTERCULTURE = [
+    "Couvert d'hiver possible (interculture longue)",
+    "Couvert d'été possible (interculture courte)",
+    "Récolte tardive : couvert d'hiver difficile",
+    "Interculture trop courte (moins de 2 mois)",
+    "Sol déjà couvert (prairie, culture pérenne, jachère)",
+    "Calendrier inconnu",
+]
+DUREE_MIN_COUVERT = 2   # mois
+RECOLTE_TARDIVE = 10    # récolte en octobre ou après
+
+
+def matrice_interculture(codes: pd.DataFrame, calendrier: pd.DataFrame) -> np.ndarray:
+    """M[id_culture_N, id_culture_N+1] = numéro de catégorie (1..6, index dans CATEGORIES_INTERCULTURE + 1)."""
+    cal = calendrier.set_index("code")
+    n = int(codes.ID.max()) + 1
+    semis, recolte = np.full(n, np.nan), np.full(n, np.nan)
+    couvert, connu = np.zeros(n, bool), np.zeros(n, bool)
+    for i, code, groupe in zip(codes.ID, codes.CODE_CULTU, codes.CODE_GROUP):
+        cle = code if code in cal.index else f"groupe:{groupe}" if pd.notna(groupe) else None
+        if cle is None or cle not in cal.index:
+            continue
+        r = cal.loc[cle]
+        connu[i] = True
+        if r.sol_couvert == 1:
+            couvert[i] = True
+            continue
+        # date de semis comptée en mois depuis le 1er janvier de l'année N (culture semée pour la récolte N+1)
+        semis[i] = r.semis_mois + (0 if r.semis_annee_precedente == 1 else 12)
+        recolte[i] = r.recolte_mois
+    ecart = semis[None, :] - recolte[:, None]
+    automne = semis[None, :] <= 12
+    tardive = (recolte >= RECOLTE_TARDIVE)[:, None]
+    with np.errstate(invalid="ignore"):
+        cat = np.select(
+            [couvert[:, None] | couvert[None, :],
+             ~(connu[:, None] & connu[None, :]),
+             ecart < DUREE_MIN_COUVERT,
+             automne,
+             tardive],
+            [5, 6, 4, 2, 3], default=1)
+    return cat.astype(np.uint8)
+
+
+# ---------------------------------------------------------------------------
+# Typologie des couverts déclarés (cultures dérobées), reprise de
+# l'ancien script "Analyse donnee couverts.py"
+# ---------------------------------------------------------------------------
+TYPES_CULTURE_PRINCIPALE = {
+    "Prairies permanentes et estives": [17, 18],
+    "Prairies temporaires et fourrages": [16, 19],
+    "Jachères": [11],
+    "Arboriculture (vergers, fruits à coque, oliviers)": [20, 22, 23],
+    "Cultures pérennes (vignes, canne)": [21, 26],
+    "Légumineuses annuelles (protéagineux, légumineuses à grains)": [8, 15],
+    "Autres (divers)": [28],
+}
+GROUPES_ANNUELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15, 24, 25]  # cultures annuelles pouvant accueillir un couvert
+
+
+def tables_glossaire(codes_der: pd.DataFrame, glossaire: pd.DataFrame) -> dict[str, np.ndarray]:
+    """Tables de correspondance identifiant de dérobée -> attributs du glossaire."""
+    g = glossaire.set_index("code_culture")
+    n = int(codes_der.ID.max()) + 1
+    t = {k: np.zeros(n, np.int16) for k in ["LEGUMINEUSE", "OK CIPAN", "OK CIE", "BIOMASSE 0-1", "BIOMASSE 1-4"]}
+    t["valide"] = np.zeros(n, bool)
+    for i, code in zip(codes_der.ID, codes_der.CODE_DEROBEE):
+        t["valide"][i] = code != "CSO"   # « culture dérobée sans objet » = pas de couvert
+        if code in g.index:
+            for k in list(t)[:-1]:
+                t[k][i] = int(g.at[code, k])
+    return t
+
+
+def typologie_couverts(regions, groupes_annee, d1, d2, t, ha) -> dict[str, np.ndarray]:
+    """Surfaces par région (index = identifiant de région) pour chaque indicateur de l'ancien script."""
+    nreg = len(REGION_ID) + 1
+    somme = lambda m: np.bincount(regions[m], minlength=nreg) * ha  # noqa: E731
+    m1 = t["valide"][d1] & (d1 > 0)
+    m2 = t["valide"][d2] & (d2 > 0) & m1
+    annuel = np.isin(groupes_annee, GROUPES_ANNUELS)
+    cultive = groupes_annee > 0
+    leg = (t["LEGUMINEUSE"][d1] + t["LEGUMINEUSE"][d2]) > 0
+    cipan = (t["OK CIPAN"][d1] + t["OK CIPAN"][d2]) == 2
+    recherche = m2 & ~cipan
+    r_leg = recherche & leg
+    r_cie = recherche & ~leg & ((t["OK CIE"][d1] + t["OK CIE"][d2]) == 2)
+    b1 = m1 & ((t["BIOMASSE 0-1"][d1] + t["BIOMASSE 0-1"][d2]) >= 1)
+    b2 = m1 & ((t["BIOMASSE 1-4"][d1] + t["BIOMASSE 1-4"][d2]) >= 5)
+    res = {
+        "Surface totale": somme(cultive),
+        "Total cultures annuelles": somme(annuel),
+    }
+    for nom, gs in TYPES_CULTURE_PRINCIPALE.items():
+        res[nom] = somme(np.isin(groupes_annee, gs))
+    res |= {
+        "Total couvert": somme(m1),
+        "Total couvert sur cultures annuelles": somme(m1 & annuel),
+        "Total couvert diversifié (2 espèces)": somme(m2),
+        "Total CIPAN (2 espèces pièges à nitrates)": somme(m2 & cipan),
+        "Total couvert recherché": somme(recherche),
+        "Total couvert recherché avec légumineuse": somme(r_leg),
+        "Total couvert recherché CIE": somme(r_cie),
+        "Total couvert avec légumineuse": somme(m1 & leg),
+        "Total couvert à forte biomasse1": somme(b1),
+        "Total couvert à faible biomasse1": somme(m1 & ~b1),
+        "Total couvert à forte biomasse1 AVEC légumineuse": somme(b1 & leg),
+        "Total couvert à forte biomasse1 SANS légumineuse": somme(b1 & ~leg),
+        "Total couvert à faible biomasse1 AVEC légumineuse": somme(m1 & ~b1 & leg),
+        "Total couvert à faible biomasse1 SANS légumineuse": somme(m1 & ~b1 & ~leg),
+        "Total couvert à forte biomasse2": somme(b2),
+        "Total couvert à faible biomasse2": somme(m1 & ~b2),
+        "Total couvert à forte biomasse2 AVEC légumineuse": somme(b2 & leg),
+        "Total couvert à forte biomasse2 SANS légumineuse": somme(b2 & ~leg),
+        "Total couvert à faible biomasse2 AVEC légumineuse": somme(m1 & ~b2 & leg),
+        "Total couvert à faible biomasse2 SANS légumineuse": somme(m1 & ~b2 & ~leg),
+    }
+    return res
 
 
 def libelles_derobees(codes_der: pd.DataFrame) -> dict[int, str]:
@@ -142,7 +349,8 @@ def main() -> None:
     args.sortie.mkdir(parents=True, exist_ok=True)
 
     print(f"Chargement de la grille ({annees[0]}-{annees[-1]}, niveau {args.niveau})...")
-    idx, regions, valeurs = charger_pile(args.grille, args.res, annees, args.niveau, codes)
+    idx, regions, ids, groupes = charger_pile(args.grille, args.res, annees, codes)
+    valeurs = groupes if args.niveau == "groupe" else ids.astype(np.int16)
     print(f"{regions.size:,} pixels agricoles (≈ {regions.size * ha:,.0f} ha)")
 
     # 0) Contrôle : surface par valeur et par année
@@ -228,23 +436,46 @@ def main() -> None:
     ind_r.round(2).to_csv(args.sortie / "indicateurs_par_region.csv")
 
     # 5) Cultures dérobées (si la grille les contient)
+    def lire_derobees(annee):
+        """(d1, d2) aux pixels agricoles, ou None si le millésime n'a pas de cultures dérobées."""
+        chemins = [args.grille / f"derobee{i}_{args.res}m_{annee}.tif" for i in (1, 2)]
+        if not all(c.exists() for c in chemins):
+            return None
+        d = []
+        for c in chemins:
+            with rasterio.open(c) as src:
+                d.append(src.read(1).ravel()[idx])
+        return tuple(d) if d[0].any() else None
+
+    codes_der = None
     if (args.grille / "codes_derobees.csv").exists():
         codes_der = pd.read_csv(args.grille / "codes_derobees.csv", dtype={"CODE_DEROBEE": str})
         lib_der = libelles_derobees(codes_der)
-        par_culture, especes = [], []
+        glossaire = pd.read_csv(DATA_DIR / "glossaire_couverts.csv", sep=";", dtype={"code_culture": str})
+        tg = tables_glossaire(codes_der, glossaire)
+        nom_der = {int(i): glossaire.set_index("code_culture").libelle.get(c, lib_der.get(int(i), c))
+                   for i, c in zip(codes_der.ID, codes_der.CODE_DEROBEE)}
+        par_culture, especes, typo, couples = [], [], [], []
         for j, annee in enumerate(annees):
-            chemins = [args.grille / f"derobee{i}_{args.res}m_{annee}.tif" for i in (1, 2)]
-            if not all(c.exists() for c in chemins):
-                continue
-            d1, d2 = [], []
-            for c, d in zip(chemins, (d1, d2)):
-                with rasterio.open(c) as src:
-                    d.append(src.read(1).ravel()[idx])
-            d1, d2 = d1[0], d2[0]
-            if not d1.any():
+            der = lire_derobees(annee)
+            if der is None:
                 continue  # millésime sans cultures dérobées
+            d1, d2 = der
+            # Typologie de l'ancien script, par région
+            for nom, s in typologie_couverts(regions, groupes[:, j], d1, d2, tg, ha).items():
+                typo.append(pd.DataFrame({"region": np.arange(s.size), "annee": annee,
+                                          "indicateur": nom, "surface_ha": s}))
+            # Couples d'espèces (ordre alphabétique, comme l'ancien script)
+            m = tg["valide"][d1] & (d1 > 0)
+            a, b = d1[m].astype(np.int32), np.where(tg["valide"][d2[m]], d2[m], 0).astype(np.int32)
+            n_der = len(tg["valide"])
+            cle = (regions[m].astype(np.int64) * n_der + a) * n_der + b
+            u, n = np.unique(cle, return_counts=True)
+            couples.append(pd.DataFrame({"region": u // n_der ** 2, "d1": u // n_der % n_der, "d2": u % n_der,
+                                         "n": n, "annee": annee}))
             cult = valeurs[:, j]
-            df = pd.DataFrame({"region": regions, "culture": cult, "couvert": d1 > 0, "deux": d2 > 0})
+            deux = m & tg["valide"][d2] & (d2 > 0)
+            df = pd.DataFrame({"region": regions, "culture": cult, "couvert": m, "deux": deux})
             df = df[df.culture > 0]
             g = df.groupby(["region", "culture"]).agg(surface=("couvert", "size"),
                                                       avec_couvert=("couvert", "sum"),
@@ -253,7 +484,7 @@ def main() -> None:
             par_culture.append(g)
             for d in (d1, d2):
                 e = pd.DataFrame({"region": regions, "derobee": d})
-                e = e[e.derobee > 0].value_counts().rename("n").reset_index()
+                e = e[(e.derobee > 0) & tg["valide"][d]].value_counts().rename("n").reset_index()
                 e["annee"] = annee
                 especes.append(e)
         if par_culture:
@@ -282,8 +513,98 @@ def main() -> None:
             es = ajouter_france(es[["region", "annee", "derobee", "surface_ha"]], ["annee", "derobee"])
             es.sort_values(["region", "annee", "surface_ha"], ascending=[True, True, False]).round(1) \
                 .to_csv(args.sortie / "derobees_par_region.csv", index=False)
+            # Typologie des couverts (ancien script) : indicateurs en lignes, années en colonnes
+            ty = pd.concat(typo)
+            ty = ty[ty.region > 0].assign(region=lambda d: d.region.map(NOM_REGION))
+            ty = ajouter_france(ty, ["annee", "indicateur"])
+            ordre = {n: i for i, n in enumerate(dict.fromkeys(ty.indicateur))}
+            tab = ty.pivot_table(index=["region", "indicateur"], columns="annee", values="surface_ha", aggfunc="sum")
+            tab = tab.sort_index(key=lambda c: c.map(ordre) if c.name == "indicateur" else c)
+            tab.round(0).to_csv(args.sortie / "couverts_typologie_par_region.csv")
+
+            # 40 couples d'espèces les plus étendus, par région et par année
+            cp = pd.concat(couples)
+            noms = lambda r: " + ".join(sorted(nom_der[int(x)] for x in (r.d1, r.d2) if x > 0))  # noqa: E731
+            cles_cp = cp[["d1", "d2"]].drop_duplicates()
+            cles_cp["couple"] = cles_cp.apply(noms, axis=1)
+            cp = cp.merge(cles_cp, on=["d1", "d2"])
+            cp["nb_especes"] = 1 + (cp.d2 > 0)
+            cp["region"] = cp.region.map(NOM_REGION)
+            cp["surface_ha"] = cp.n * ha
+            cp = cp.groupby(["region", "annee", "couple", "nb_especes"], as_index=False).surface_ha.sum()
+            cp = ajouter_france(cp, ["annee", "couple", "nb_especes"])
+            cp = cp.sort_values(["region", "annee", "surface_ha"], ascending=[True, True, False])
+            cp.groupby(["region", "annee"]).head(40).round(1) \
+                .to_csv(args.sortie / "couverts_couples_par_region.csv", index=False)
             annees_der = sorted(pc.annee.unique())
-            print(f"Cultures dérobées analysées pour {annees_der[0]}-{annees_der[-1]}")
+            print(f"Cultures dérobées analysées pour {', '.join(map(str, annees_der))}")
+
+    # 6) Familles de rotation sur toute la période (ordre des cultures ignoré)
+    min_annees = max(2, (len(annees) + 1) // 2)
+    famille, lib_fam = familles_rotation(groupes, min_annees)
+    cle = regions.astype(np.int64) * 4096 + famille
+    u, n = np.unique(cle[famille > 0], return_counts=True)
+    fa = pd.DataFrame({"region": (u // 4096).astype(int), "code": (u % 4096).astype(int), "surface_ha": n * ha})
+    fa["famille"] = fa.code.map(lib_fam)
+    fa["type"] = np.where(fa.code >= CODE_COMBINAISON, "grandes cultures", "règle")
+    fa["region"] = fa.region.map(NOM_REGION)
+    fa = ajouter_france(fa[["region", "famille", "type", "surface_ha"]], ["famille", "type"])
+    fa["part_region_%"] = 100 * fa.surface_ha / fa.groupby("region").surface_ha.transform("sum")
+    fa.sort_values(["region", "surface_ha"], ascending=[True, False]).round(2) \
+        .to_csv(args.sortie / "familles_rotation_par_region.csv", index=False)
+    print(f"Familles de rotation : pixels observés au moins {min_annees} ans sur {len(annees)}")
+
+    # Exemples : enchaînements sur k ans les plus fréquents dans chaque famille
+    ex = []
+    for j in range(len(annees) - k + 1):
+        fen = valeurs[:, j:j + k]
+        ok = (famille > 0) & (fen > 0).all(axis=1)
+        c = compter(famille[ok], fen[ok])
+        ex.append(c)
+    ex = pd.concat(ex).groupby(["region"] + [f"v{i}" for i in range(k)], as_index=False).n.sum()
+    ex = ex.rename(columns={"region": "code"})
+    ex["famille"] = ex.code.map(lib_fam)
+    ex["sequence"] = ex[[f"v{i}" for i in range(k)]].apply(lambda r: " → ".join(lib(v) for v in r), axis=1)
+    ex["surface_ha"] = ex.n * ha / nb_fenetres
+    ex["part_famille_%"] = 100 * ex.surface_ha / ex.groupby("famille").surface_ha.transform("sum")
+    ex.sort_values(["famille", "surface_ha"], ascending=[True, False]).groupby("famille").head(5) \
+        [["famille", "sequence", "surface_ha", "part_famille_%"]].round(1) \
+        .to_csv(args.sortie / f"familles_exemples_{k}ans_france.csv", index=False)
+
+    # 7) Intercultures possibles entre deux années consécutives (dates de semis et de récolte)
+    calendrier = pd.read_csv(DATA_DIR / "calendrier_cultures.csv", sep=";", dtype={"code": str})
+    mat = matrice_interculture(codes, calendrier)
+    inter = []
+    for j in range(len(annees) - 1):
+        a, b = ids[:, j], ids[:, j + 1]
+        ok = (a > 0) & (b > 0)
+        cat = mat[a[ok], b[ok]].astype(np.int64)
+        cle = ((regions[ok].astype(np.int64) * 32 + groupes[ok, j]) * 32 + groupes[ok, j + 1]) * 8 + cat
+        n = np.bincount(cle, minlength=(len(REGION_ID) + 1) * 32 * 32 * 8)
+        der = lire_derobees(annees[j]) if codes_der is not None else None
+        if der is not None:
+            couvert = tg["valide"][der[0][ok]] & (der[0][ok] > 0)
+            nc = np.bincount(cle, weights=couvert, minlength=n.size)
+        else:
+            nc = np.full(n.size, np.nan)
+        nz = np.flatnonzero(n)
+        inter.append(pd.DataFrame({"cle": nz, "n": n[nz], "nc": nc[nz], "annees": f"{annees[j]}-{annees[j + 1]}"}))
+    it = pd.concat(inter)
+    it["categorie"] = (it.cle % 8).map(lambda c: CATEGORIES_INTERCULTURE[c - 1])
+    lib_g = charger_libelles("groupe", codes)
+    lib_g_ = lambda g: lib_g.get(int(g), str(g))  # noqa: E731
+    it["vers"] = (it.cle // 8 % 32).map(lib_g_)
+    it["de"] = (it.cle // 256 % 32).map(lib_g_)
+    it["region"] = (it.cle // 8192).map(NOM_REGION)
+    it["surface_ha"] = it.n * ha
+    it["couvert_declare_ha"] = it.nc * ha
+    it = it[["region", "annees", "de", "vers", "categorie", "surface_ha", "couvert_declare_ha"]]
+    fr = it.groupby(["annees", "de", "vers", "categorie"], as_index=False, dropna=False) \
+        .agg(surface_ha=("surface_ha", "sum"), couvert_declare_ha=("couvert_declare_ha", lambda x: x.sum(min_count=1)))
+    fr["region"] = "France métropolitaine"
+    it = pd.concat([it, fr], ignore_index=True)
+    it.sort_values(["region", "annees", "surface_ha"], ascending=[True, True, False]).round(1) \
+        .to_csv(args.sortie / "intercultures_par_region.csv", index=False)
 
     print(f"Résultats écrits dans {args.sortie}/")
     print(top_par_region(seqs, 5).round(1).to_string(index=False))

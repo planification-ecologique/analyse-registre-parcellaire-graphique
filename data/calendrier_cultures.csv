@@ -1,0 +1,77 @@
+code;libelle;semis_mois;semis_annee_precedente;recolte_mois;sol_couvert
+groupe:1;Blé tendre (défaut);10;1;7;0
+groupe:2;Maïs grain et ensilage (défaut);4;0;10;0
+groupe:3;Orge (défaut);10;1;7;0
+groupe:4;Autres céréales (défaut);10;1;7;0
+groupe:5;Colza (défaut);8;1;7;0
+groupe:6;Tournesol (défaut);4;0;9;0
+groupe:7;Autres oléagineux (défaut);4;0;9;0
+groupe:8;Protéagineux (défaut);3;0;7;0
+groupe:9;Plantes à fibres (défaut);3;0;8;0
+groupe:11;Gel;;;;1
+groupe:14;Riz (défaut);4;0;9;0
+groupe:15;Légumineuses à grains (défaut);3;0;8;0
+groupe:16;Fourrage (défaut : luzerne, trèfle, mélanges pluriannuels);;;;1
+groupe:17;Estives et landes;;;;1
+groupe:18;Prairies permanentes;;;;1
+groupe:19;Prairies temporaires;;;;1
+groupe:20;Vergers;;;;1
+groupe:21;Vignes;;;;1
+groupe:22;Fruits à coque;;;;1
+groupe:23;Oliviers;;;;1
+groupe:24;Autres cultures industrielles (défaut);3;0;10;0
+groupe:25;Légumes ou fleurs (défaut);4;0;9;0
+groupe:26;Canne à sucre;;;;1
+groupe:28;Divers (bordures, bandes tampons, surfaces non exploitées);;;;1
+BTH;Blé tendre d'hiver;10;1;7;0
+BTP;Blé tendre de printemps;3;0;8;0
+BDH;Blé dur d'hiver;10;1;7;0
+BDP;Blé dur de printemps;3;0;8;0
+ORH;Orge d'hiver;10;1;6;0
+ORP;Orge de printemps;3;0;7;0
+TTH;Triticale d'hiver;10;1;7;0
+TTP;Triticale de printemps;3;0;8;0
+AVH;Avoine d'hiver;10;1;7;0
+AVP;Avoine de printemps;3;0;7;0
+SGH;Seigle d'hiver;10;1;7;0
+EPE;Epeautre;10;1;8;0
+MCR;Mélange de céréales;10;1;7;0
+SOG;Sorgho;5;0;10;0
+MLT;Millet;5;0;9;0
+SRS;Sarrasin;6;0;9;0
+MIS;Maïs;4;0;10;0
+MIE;Maïs ensilage;4;0;9;0
+MID;Maïs doux;5;0;9;0
+RIZ;Riz;4;0;9;0
+CZH;Colza d'hiver;8;1;7;0
+CZP;Colza de printemps;3;0;8;0
+TRN;Tournesol;4;0;9;0
+SOJ;Soja;5;0;10;0
+LIH;Lin non textile d'hiver;9;1;7;0
+LIP;Lin non textile de printemps;3;0;8;0
+LIF;Lin fibres;3;0;7;0
+CHV;Chanvre;4;0;9;0
+PPR;Pois de printemps;3;0;7;0
+PHI;Pois d'hiver;11;1;7;0
+FVL;Féverole;3;0;8;0
+FVP;Féverole de printemps;3;0;8;0
+MPC;Mélange de protéagineux;3;0;7;0
+LDH;Lupin doux d'hiver;10;1;8;0
+PHS;Pois et haricot secs;5;0;9;0
+PHF;Pois et haricot frais;5;0;8;0
+LEC;Lentille cultivée;3;0;8;0
+PCH;Pois chiche;3;0;8;0
+BTN;Betterave non fourragère;3;0;10;0
+BVF;Betterave fourragère;4;0;10;0
+PTC;Pomme de terre de consommation;4;0;9;0
+PTF;Pomme de terre féculière;4;0;9;0
+PPO;Petits pois;3;0;7;0
+HAR;Haricot / Flageolet;5;0;8;0
+OIG;Oignon / Echalotte;3;0;8;0
+CAR;Carotte;4;0;10;0
+CPL;Fourrage composé de céréales et/ou de protéagineux (méteil);10;1;6;0
+FAG;Autre fourrage annuel;4;0;8;0
+MOH;Moha;5;0;8;0
+VES;Autre vesce;3;0;7;0
+LAV;Lavande / Lavandin;;;;1
+PPP;Autre PPAM pérenne;;;;1
