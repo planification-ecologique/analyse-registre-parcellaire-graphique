@@ -108,13 +108,17 @@ FAMILLES_REGLES = [
     ("Prairies temporaires et maïs", lambda p: (p["PT"] >= .5) & (p["MAIS"] >= .2)),
     ("Prairies temporaires et fourrages", lambda p: p["PT"] >= .5),
     ("Riz", lambda p: p["RIZ"] >= .5),
-    ("Légumes en rotation", lambda p: p["LEG"] >= .2),
+    ("Légumes ou fleurs en rotation (hors pomme de terre)", lambda p: p["LEG"] >= .2),
     ("Maïs en quasi-monoculture", lambda p: p["MAIS"] >= .7),
 ]
-# Sinon : famille nommée par ses (au plus 3) cultures principales présentes ≥ 20 % des années
+# Sinon : famille nommée par ses (au plus 5) cultures principales présentes ≥ 20 % des années.
+# La pomme de terre (codes PTC, PTF du groupe « légumes ou fleurs ») y est traitée comme une grande culture.
 GRANDES_CULTURES = {"BLE": "blé", "ORGE": "orge", "AC": "autres céréales", "MAIS": "maïs", "COLZA": "colza",
                     "TRN": "tournesol", "OLEAG": "soja et autres oléagineux", "PROT": "protéagineux",
-                    "IND": "betterave et cult. industrielles", "PT": "prairie temporaire"}
+                    "IND": "betterave et cult. industrielles", "PDT": "pomme de terre",
+                    "PT": "prairie temporaire"}
+CODES_POMME_DE_TERRE = ["PTC", "PTF"]
+MAX_CULTURES_FAMILLE = 5  # 5 × 20 % : une culture sur 10 ans ne peut en avoir plus
 SEUIL_COMPOSANTE = 0.2
 CODE_COMBINAISON = 1000
 
@@ -127,8 +131,12 @@ def libelle_combinaison(masque: int) -> str:
     return texte[0].upper() + texte[1:]
 
 
-def familles_rotation(groupes: np.ndarray, min_annees: int) -> tuple[np.ndarray, dict[int, str]]:
-    """Famille de rotation de chaque pixel (0 = observé moins de min_annees ans)."""
+def familles_rotation(groupes: np.ndarray, min_annees: int,
+                      pomme_de_terre: np.ndarray | None = None) -> tuple[np.ndarray, dict[int, str]]:
+    """Famille de rotation de chaque pixel (0 = observé moins de min_annees ans).
+
+    pomme_de_terre : booléen (pixels × années), vrai les années en pomme de terre ;
+    ces années sont retirées des légumes et comptées comme la grande culture « PDT »."""
     lut = np.zeros(32, np.uint8)
     for g, c in GROUPE_COMPOSANTE.items():
         lut[g] = COMPOSANTES.index(c) + 1
@@ -136,6 +144,8 @@ def familles_rotation(groupes: np.ndarray, min_annees: int) -> tuple[np.ndarray,
     nobs = (groupes > 0).sum(axis=1)
     nobs_f = np.maximum(nobs, 1).astype(np.float32)
     cnt = {c: (comp == i + 1).sum(axis=1, dtype=np.uint8) for i, c in enumerate(COMPOSANTES)}
+    cnt["PDT"] = np.zeros_like(cnt["LEG"]) if pomme_de_terre is None else pomme_de_terre.sum(axis=1, dtype=np.uint8)
+    cnt["LEG"] = cnt["LEG"] - cnt["PDT"]
     del comp
     parts = {c: n / nobs_f for c, n in cnt.items()}
 
@@ -148,12 +158,12 @@ def familles_rotation(groupes: np.ndarray, min_annees: int) -> tuple[np.ndarray,
         reste &= ~m
         libelles[code] = nom
 
-    # Combinaisons de grandes cultures : 3 cultures les plus fréquentes parmi celles ≥ 20 %
+    # Combinaisons de grandes cultures : les 5 cultures les plus fréquentes parmi celles ≥ 20 %
     gc = list(GRANDES_CULTURES)
     sel = np.flatnonzero(reste)
     m = np.stack([cnt[c][sel] for c in gc], axis=1)
     rang = np.argsort(np.argsort(-m.astype(np.int16), axis=1, kind="stable"), axis=1)
-    garde = (rang < 3) & (m >= SEUIL_COMPOSANTE * nobs[sel, None])
+    garde = (rang < MAX_CULTURES_FAMILLE) & (m >= SEUIL_COMPOSANTE * nobs[sel, None])
     masque = (garde * (1 << np.arange(len(gc)))).sum(axis=1)
     famille[sel] = CODE_COMBINAISON + masque
     for mq in np.unique(masque):
@@ -547,7 +557,8 @@ def main() -> None:
 
     # 6) Familles de rotation sur toute la période (ordre des cultures ignoré)
     min_annees = max(2, (len(annees) + 1) // 2)
-    famille, lib_fam = familles_rotation(groupes, min_annees)
+    pdt_ids = codes.loc[codes.CODE_CULTU.isin(CODES_POMME_DE_TERRE), "ID"].to_numpy()
+    famille, lib_fam = familles_rotation(groupes, min_annees, np.isin(ids, pdt_ids))
     cle = regions.astype(np.int64) * 4096 + famille
     u, n = np.unique(cle[famille > 0], return_counts=True)
     fa = pd.DataFrame({"region": (u // 4096).astype(int), "code": (u % 4096).astype(int), "surface_ha": n * ha})
