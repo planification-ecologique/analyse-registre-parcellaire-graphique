@@ -422,18 +422,24 @@ def main() -> None:
     permanent = np.isin(v, list(GROUPES_PERMANENTS)).all(axis=1) if args.niveau == "groupe" else np.zeros(len(v), bool)
     ind = pd.DataFrame({"region": regions[complet], "nb_distincts": nb_distincts,
                         "permanent": permanent, "monoculture": (nb_distincts == 1) & ~permanent})
-    tot = pd.Series(regions, name="x").value_counts()
-    ind_r = ind.groupby("region").agg(
-        surface_toutes_annees_ha=("nb_distincts", "size"),
-        part_permanente_pct=("permanent", "mean"),
-        part_monoculture_hors_permanentes_pct=("monoculture", "mean"),
-    )
-    ind_r["nb_moyen_cultures_distinctes_terres_rotation"] = ind[~ind.permanent].groupby("region").nb_distincts.mean()
-    ind_r["surface_au_moins_une_annee_ha"] = tot
-    ind_r[["surface_toutes_annees_ha", "surface_au_moins_une_annee_ha"]] *= ha
-    ind_r[["part_permanente_pct", "part_monoculture_hors_permanentes_pct"]] *= 100
+    def indicateurs(ind: pd.DataFrame, regions_px: np.ndarray) -> pd.DataFrame:
+        ind_r = ind.groupby("region").agg(
+            surface_toutes_annees_ha=("nb_distincts", "size"),
+            part_permanente_pct=("permanent", "mean"),
+            part_monoculture_hors_permanentes_pct=("monoculture", "mean"),
+        )
+        ind_r["nb_moyen_cultures_distinctes_terres_rotation"] = ind[~ind.permanent].groupby("region").nb_distincts.mean()
+        ind_r["surface_au_moins_une_annee_ha"] = pd.Series(regions_px).value_counts()
+        ind_r[["surface_toutes_annees_ha", "surface_au_moins_une_annee_ha"]] *= ha
+        ind_r[["part_permanente_pct", "part_monoculture_hors_permanentes_pct"]] *= 100
+        return ind_r
+
+    ind_r = indicateurs(ind, regions)
     ind_r.index = ind_r.index.map(NOM_REGION)
-    ind_r.round(2).to_csv(args.sortie / "indicateurs_par_region.csv")
+    # France entière : calculée sur tous les pixels (et non en additionnant les régions)
+    ind_fr = indicateurs(ind.assign(region=0), np.zeros(1, np.uint8).repeat(regions.size))
+    ind_fr.index = ["France métropolitaine"]
+    pd.concat([ind_r, ind_fr]).round(2).to_csv(args.sortie / "indicateurs_par_region.csv")
 
     # 5) Cultures dérobées (si la grille les contient)
     def lire_derobees(annee):
