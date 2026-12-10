@@ -24,6 +24,8 @@ Sorties (dans resultats/) :
   - intercultures_par_region.csv     : entre deux années, surface où un couvert d'été ou d'hiver
                                        peut s'intercaler (data/calendrier_cultures.csv) et surface
                                        où une culture dérobée a été déclarée
+  - intercultures_par_culture.csv    : idem par culture détaillée (codes du calendrier : orge d'hiver /
+                                       de printemps...), les autres codes par groupe de cultures
 
 Exemples :
   python rpg_rotations.py                          # toutes les années disponibles, par groupe de cultures
@@ -622,6 +624,53 @@ def main() -> None:
     it = pd.concat([it, fr], ignore_index=True)
     it.sort_values(["region", "annees", "surface_ha"], ascending=[True, True, False]).round(1) \
         .to_csv(args.sortie / "intercultures_par_region.csv", index=False)
+
+    # 7 bis) Même calcul au niveau des cultures détaillées : chaque code qui a sa ligne dans le
+    # calendrier est une culture à part (orge d'hiver / de printemps...) ; les autres codes restent
+    # regroupés par groupe de cultures.
+    detail = calendrier[~calendrier.code.str.startswith("groupe:")]
+    noms = sorted(set(lib_g.values())) + sorted(detail.libelle.unique())
+    idx_nom = {n: i for i, n in enumerate(noms)}
+    lib_code = dict(zip(detail.code, detail.libelle))
+    lut_c = np.zeros(int(codes.ID.max()) + 1, np.int64)
+    for i, code, g in zip(codes.ID, codes.CODE_CULTU, codes.CODE_GROUP):
+        nom = lib_code.get(code) or (lib_g.get(int(g)) if pd.notna(g) else None)
+        lut_c[i] = idx_nom.get(nom, 0) if nom else 0
+    groupe_de_nom = {lib_g.get(int(g)): lib_g.get(int(g)) for g in codes.CODE_GROUP.dropna().unique()}
+    for code, nom in lib_code.items():
+        g = codes.loc[codes.CODE_CULTU == code, "CODE_GROUP"].dropna()
+        groupe_de_nom[nom] = lib_g.get(int(g.iloc[0])) if len(g) else None
+    nn = len(noms)
+    inter = []
+    for j in range(len(annees) - 1):
+        a, b = ids[:, j], ids[:, j + 1]
+        ok = (a > 0) & (b > 0)
+        cat = mat[a[ok], b[ok]].astype(np.int64)
+        cle = ((regions[ok].astype(np.int64) * nn + lut_c[a[ok]]) * nn + lut_c[b[ok]]) * 8 + cat
+        n = np.bincount(cle)
+        der = lire_derobees(annees[j]) if codes_der is not None else None
+        if der is not None:
+            couvert = tg["valide"][der[0][ok]] & (der[0][ok] > 0)
+            nc = np.bincount(cle, weights=couvert, minlength=n.size)
+        else:
+            nc = np.full(n.size, np.nan)
+        nz = np.flatnonzero(n)
+        inter.append(pd.DataFrame({"cle": nz, "n": n[nz], "nc": nc[nz], "annees": f"{annees[j]}-{annees[j + 1]}"}))
+    ic = pd.concat(inter)
+    ic["categorie"] = (ic.cle % 8).map(lambda c: CATEGORIES_INTERCULTURE[c - 1])
+    ic["vers"] = (ic.cle // 8 % nn).map(lambda i: noms[i])
+    ic["de"] = (ic.cle // 8 // nn % nn).map(lambda i: noms[i])
+    ic["region"] = (ic.cle // 8 // nn // nn).map(NOM_REGION)
+    ic["groupe_de"], ic["groupe_vers"] = ic.de.map(groupe_de_nom), ic.vers.map(groupe_de_nom)
+    ic["surface_ha"], ic["couvert_declare_ha"] = ic.n * ha, ic.nc * ha
+    cols = ["annees", "de", "vers", "groupe_de", "groupe_vers", "categorie"]
+    ic = ic[["region"] + cols + ["surface_ha", "couvert_declare_ha"]]
+    fr = ic.groupby(cols, as_index=False, dropna=False) \
+        .agg(surface_ha=("surface_ha", "sum"), couvert_declare_ha=("couvert_declare_ha", lambda x: x.sum(min_count=1)))
+    fr["region"] = "France métropolitaine"
+    ic = pd.concat([ic, fr], ignore_index=True)
+    ic.sort_values(["region", "annees", "surface_ha"], ascending=[True, True, False]).round(1) \
+        .to_csv(args.sortie / "intercultures_par_culture.csv", index=False)
 
     print(f"Résultats écrits dans {args.sortie}/")
     print(top_par_region(seqs, 5).round(1).to_string(index=False))

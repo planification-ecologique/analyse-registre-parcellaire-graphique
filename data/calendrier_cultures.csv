@@ -1,77 +1,84 @@
-code;libelle;semis_mois;semis_annee_precedente;recolte_mois;sol_couvert
-groupe:1;Blé tendre (défaut);10;1;7;0
-groupe:2;Maïs grain et ensilage (défaut);4;0;10;0
-groupe:3;Orge (défaut);10;1;7;0
-groupe:4;Autres céréales (défaut);10;1;7;0
-groupe:5;Colza (défaut);8;1;7;0
-groupe:6;Tournesol (défaut);4;0;9;0
-groupe:7;Autres oléagineux (défaut);4;0;9;0
-groupe:8;Protéagineux (défaut);3;0;7;0
-groupe:9;Plantes à fibres (défaut);3;0;8;0
-groupe:11;Gel;;;;1
-groupe:14;Riz (défaut);4;0;9;0
-groupe:15;Légumineuses à grains (défaut);3;0;8;0
-groupe:16;Fourrage (défaut : luzerne, trèfle, mélanges pluriannuels);;;;1
-groupe:17;Estives et landes;;;;1
-groupe:18;Prairies permanentes;;;;1
-groupe:19;Prairies temporaires;;;;1
-groupe:20;Vergers;;;;1
-groupe:21;Vignes;;;;1
-groupe:22;Fruits à coque;;;;1
-groupe:23;Oliviers;;;;1
-groupe:24;Autres cultures industrielles (défaut);3;0;10;0
-groupe:25;Légumes ou fleurs (défaut);4;0;9;0
-groupe:26;Canne à sucre;;;;1
-groupe:28;Divers (bordures, bandes tampons, surfaces non exploitées);;;;1
-BTH;Blé tendre d'hiver;10;1;7;0
-BTP;Blé tendre de printemps;3;0;8;0
-BDH;Blé dur d'hiver;10;1;7;0
-BDP;Blé dur de printemps;3;0;8;0
-ORH;Orge d'hiver;10;1;6;0
-ORP;Orge de printemps;3;0;7;0
-TTH;Triticale d'hiver;10;1;7;0
-TTP;Triticale de printemps;3;0;8;0
-AVH;Avoine d'hiver;10;1;7;0
-AVP;Avoine de printemps;3;0;7;0
-SGH;Seigle d'hiver;10;1;7;0
-EPE;Epeautre;10;1;8;0
-MCR;Mélange de céréales;10;1;7;0
-SOG;Sorgho;5;0;10;0
-MLT;Millet;5;0;9;0
-SRS;Sarrasin;6;0;9;0
-MIS;Maïs;4;0;10;0
-MIE;Maïs ensilage;4;0;9;0
-MID;Maïs doux;5;0;9;0
-RIZ;Riz;4;0;9;0
-CZH;Colza d'hiver;8;1;7;0
-CZP;Colza de printemps;3;0;8;0
-TRN;Tournesol;4;0;9;0
-SOJ;Soja;5;0;10;0
-LIH;Lin non textile d'hiver;9;1;7;0
-LIP;Lin non textile de printemps;3;0;8;0
-LIF;Lin fibres;3;0;7;0
-CHV;Chanvre;4;0;9;0
-PPR;Pois de printemps;3;0;7;0
-PHI;Pois d'hiver;11;1;7;0
-FVL;Féverole;3;0;8;0
-FVP;Féverole de printemps;3;0;8;0
-MPC;Mélange de protéagineux;3;0;7;0
-LDH;Lupin doux d'hiver;10;1;8;0
-PHS;Pois et haricot secs;5;0;9;0
-PHF;Pois et haricot frais;5;0;8;0
-LEC;Lentille cultivée;3;0;8;0
-PCH;Pois chiche;3;0;8;0
-BTN;Betterave non fourragère;3;0;10;0
-BVF;Betterave fourragère;4;0;10;0
-PTC;Pomme de terre de consommation;4;0;9;0
-PTF;Pomme de terre féculière;4;0;9;0
-PPO;Petits pois;3;0;7;0
-HAR;Haricot / Flageolet;5;0;8;0
-OIG;Oignon / Echalotte;3;0;8;0
-CAR;Carotte;4;0;10;0
-CPL;Fourrage composé de céréales et/ou de protéagineux (méteil);10;1;6;0
-FAG;Autre fourrage annuel;4;0;8;0
-MOH;Moha;5;0;8;0
-VES;Autre vesce;3;0;7;0
-LAV;Lavande / Lavandin;;;;1
-PPP;Autre PPAM pérenne;;;;1
+code;libelle;semis_mois;semis_annee_precedente;recolte_mois;sol_couvert;source
+groupe:1;Blé tendre (défaut);10;1;7;0;proposé
+groupe:2;Maïs grain et ensilage (défaut);4;0;10;0;proposé
+groupe:3;Orge (défaut);10;1;7;0;proposé
+groupe:4;Autres céréales (défaut);10;1;7;0;proposé
+groupe:5;Colza (défaut);8;1;7;0;proposé
+groupe:6;Tournesol (défaut);4;0;9;0;proposé
+groupe:7;Autres oléagineux (défaut);4;0;9;0;proposé
+groupe:8;Protéagineux (défaut);3;0;7;0;proposé
+groupe:9;Plantes à fibres (défaut);3;0;8;0;proposé
+groupe:11;Gel;;;;1;proposé
+groupe:14;Riz (défaut);4;0;9;0;proposé
+groupe:15;Légumineuses à grains (défaut);3;0;8;0;proposé
+groupe:16;Fourrage (défaut : luzerne, trèfle, mélanges pluriannuels);;;;1;proposé
+groupe:17;Estives et landes;;;;1;proposé
+groupe:18;Prairies permanentes;;;;1;proposé
+groupe:19;Prairies temporaires;;;;1;proposé
+groupe:20;Vergers;;;;1;proposé
+groupe:21;Vignes;;;;1;proposé
+groupe:22;Fruits à coque;;;;1;proposé
+groupe:23;Oliviers;;;;1;proposé
+groupe:24;Autres cultures industrielles (défaut);3;0;10;0;proposé
+groupe:25;Légumes ou fleurs (défaut);4;0;9;0;proposé
+groupe:26;Canne à sucre;;;;1;proposé
+groupe:28;Divers (bordures, bandes tampons, surfaces non exploitées);;;;1;proposé
+AVH;Avoine d’hiver;9;1;7;0;tableur transition_matrix
+AVP;Avoine de printemps;2;0;7;0;tableur transition_matrix
+BDH;Blé dur d’hiver;10;1;7;0;tableur transition_matrix
+BDP;Blé dur de printemps;2;0;7;0;tableur transition_matrix
+BTH;Blé tendre d’hiver;11;1;7;0;tableur transition_matrix
+BTN;Betterave;5;0;11;0;tableur transition_matrix
+BTP;Blé tendre de printemps;2;0;7;0;tableur transition_matrix
+BVF;Betterave fourragère;4;0;10;0;proposé
+CAR;Carotte;4;0;10;0;proposé
+CHV;Chanvre;4;0;9;0;tableur transition_matrix
+CPL;Mélange multi-espèces (céréales, oléagineux, légumineuses, ...) sans graminées prairiales et sans prédominance de légumineuses;10;1;7;0;tableur transition_matrix
+CZH;Colza d’hiver;9;1;6;0;tableur transition_matrix
+CZP;Colza de printemps;3;0;8;0;proposé
+EPE;Epeautre (petit épeautre ou engrain et grand épeautre);10;1;8;0;tableur transition_matrix
+FAG;Autre fourrage annuel;4;0;8;0;proposé
+FVL;Féverole d’hiver;10;1;7;0;tableur transition_matrix
+FVP;Féverole de printemps;2;0;7;0;tableur transition_matrix
+GRA;Graminée pure exclusivement pour gazon ou pour production de semences certifiées;9;1;8;0;tableur transition_matrix
+HAR;Haricot / Flageolet;5;0;8;0;proposé
+LAV;Lavande / Lavandin;;;;1;proposé
+LDH;Lupin doux d'hiver;10;1;8;0;proposé
+LEC;Lentille;4;0;10;0;tableur transition_matrix
+LIF;Lin fibres;3;0;9;0;tableur transition_matrix
+LIH;Lin non textile d’hiver;10;1;8;0;tableur transition_matrix
+LIP;Lin non textile de printemps;3;0;9;0;tableur transition_matrix
+LUZ;Luzerne;;;;1;tableur transition_matrix
+MCR;Mélange de céréales ou pseudo-céréales d’hiver entre elles;10;1;7;0;tableur transition_matrix
+MID;Maïs doux;4;0;11;0;tableur transition_matrix
+MIE;Maïs ensilage;4;0;9;0;proposé
+MIS;Maïs (hors maïs doux);4;0;11;0;tableur transition_matrix
+MLC;Mélange multi-espèces avec légumineuses fourragères prépondérantes sans graminées prairiales;10;1;7;0;tableur transition_matrix
+MLF;Mélange de légumineuses à graines ou fourragères pures;3;0;10;0;tableur transition_matrix
+MLT;Millet;4;0;9;0;tableur transition_matrix
+MOH;Moha;5;0;8;0;proposé
+MOT;Moutarde d’hiver;9;1;7;0;tableur transition_matrix
+MPC;Mélange multi-espèces avec légumineuses à graines prépondérantes sans graminées prairiales;10;1;7;0;tableur transition_matrix
+OIG;Oignon / Echalotte;3;0;8;0;proposé
+ORH;Orge d’hiver;11;1;7;0;tableur transition_matrix
+ORP;Orge de printemps;2;0;6;0;tableur transition_matrix
+PCH;Pois chiche;4;0;7;0;tableur transition_matrix
+PHF;Pois et haricot frais (alimentation humaine);4;0;7;0;tableur transition_matrix
+PHI;Pois protéagineux d’hiver (alimentation animale);9;1;6;0;tableur transition_matrix
+PHS;Pois et haricot secs (alimentation humaine);3;0;9;0;tableur transition_matrix
+PPO;Petits pois;3;0;7;0;proposé
+PPP;Autre PPAM pérenne;;;;1;proposé
+PPR;Pois protéagineux de printemps (alimentation animale);2;0;6;0;tableur transition_matrix
+PTC;Pomme de terre;5;0;8;0;tableur transition_matrix
+PTF;Pomme de terre féculière;4;0;9;0;proposé
+RIZ;Riz;4;0;10;0;tableur transition_matrix
+SAI;Sainfoin;;;;1;tableur transition_matrix
+SGH;Seigle d’hiver;10;1;7;0;tableur transition_matrix
+SOG;Sorgho;4;0;10;0;tableur transition_matrix
+SOJ;Soja;5;0;10;0;tableur transition_matrix
+SRS;Sarrasin;5;0;10;0;tableur transition_matrix
+TRE;Trèfle;;;;1;tableur transition_matrix
+TRN;Tournesol;4;0;10;0;tableur transition_matrix
+TTH;Triticale d’hiver;11;1;7;0;tableur transition_matrix
+TTP;Triticale de printemps;3;0;8;0;proposé
+VES;Autre vesce;3;0;7;0;proposé

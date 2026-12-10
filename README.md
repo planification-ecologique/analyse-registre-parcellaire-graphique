@@ -93,9 +93,10 @@ Les résultats sont écrits en CSV dans `resultats/`, par région et pour la Fra
 | `familles_rotation_par_region.csv` | familles de rotation : séquences regroupées quel que soit l'ordre des cultures (blé – orge – colza, blé – maïs, prairies permanentes, légumes...) |
 | `familles_exemples_<k>ans_france.csv` | enchaînements sur k ans les plus fréquents dans chaque famille |
 | `intercultures_par_region.csv` | pour chaque paire d'années, surface où un couvert d'hiver ou d'été peut s'intercaler, où l'interculture est trop courte, et surface où une culture dérobée a réellement été déclarée |
+| `intercultures_par_culture.csv` | idem par culture détaillée : chaque code du calendrier est une culture à part (orge d'hiver / de printemps, blé tendre d'hiver / de printemps...), les autres codes restent par groupe |
 
 Deux référentiels modifiables servent à ces analyses :
-- `data/calendrier_cultures.csv` : mois de semis et de récolte indicatifs par code culture (à défaut, par groupe). Un couvert d'hiver est possible quand la culture suivante est semée au printemps, un couvert d'été quand elle est semée à l'automne au moins 2 mois après la récolte.
+- `data/calendrier_cultures.csv` : mois de semis et de récolte indicatifs par code culture (à défaut, par groupe). La colonne `source` indique l'origine : `tableur transition_matrix` pour les 44 codes repris de la feuille « Mois_R_S » du tableur `transition_matrix.xlsx`, `proposé` pour les autres. L'année de semis est déduite : semis après le mois de récolte = semé l'année précédente. Un couvert d'hiver est possible quand la culture suivante est semée au printemps, un couvert d'été quand elle est semée à l'automne au moins 2 mois après la récolte.
 - `data/glossaire_couverts.csv` : classement des espèces de couverts (légumineuse, piège à nitrates, CIE, biomasse), sur le modèle du glossaire de l'ancien script. **Les valeurs sont proposées et restent à valider** : le glossaire d'origine n'est pas dans le dépôt.
 
 Les cultures dérobées du RPG ne recensent que les couverts déclarés : surtout ceux comptés comme surfaces d'intérêt écologique jusqu'en 2022, beaucoup moins ensuite. Le millésime 2025 n'en contient pas.
