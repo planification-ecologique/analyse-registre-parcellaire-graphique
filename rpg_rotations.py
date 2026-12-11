@@ -179,16 +179,18 @@ def familles_rotation(groupes: np.ndarray, min_annees: int,
 # Intercultures : d'après les dates de semis et de récolte, un couvert peut-il
 # s'intercaler entre la culture de l'année N et celle de l'année N+1 ?
 # ---------------------------------------------------------------------------
+# Écart = mois de semis de la culture N+1 − mois de récolte de la culture N (en mois)
+DUREE_COUVERT_ETE = 4         # culture N+1 semée à l'automne : couvert d'été si écart ≥ 4 mois
+DUREE_COUVERT_HIVER_COURT = 5  # culture N+1 semée au printemps : couvert d'hiver court si écart ≥ 5 mois
+DUREE_COUVERT_HIVER_LONG = 7   # ... couvert d'hiver long si écart ≥ 7 mois
 CATEGORIES_INTERCULTURE = [
-    "Couvert d'hiver possible (interculture longue)",
-    "Couvert d'été possible (interculture courte)",
-    "Récolte tardive : couvert d'hiver difficile",
-    "Interculture trop courte (moins de 2 mois)",
+    f"Couvert d'hiver long ({DUREE_COUVERT_HIVER_LONG} mois ou plus)",
+    f"Couvert d'été ({DUREE_COUVERT_ETE} mois ou plus)",
+    f"Couvert d'hiver court ({DUREE_COUVERT_HIVER_COURT} à {DUREE_COUVERT_HIVER_LONG - 1} mois)",
+    "Interculture trop courte pour un couvert",
     "Sol déjà couvert (prairie, culture pérenne, jachère)",
     "Calendrier inconnu",
 ]
-DUREE_MIN_COUVERT = 2   # mois
-RECOLTE_TARDIVE = 10    # récolte en octobre ou après
 
 
 def matrice_interculture(codes: pd.DataFrame, calendrier: pd.DataFrame) -> np.ndarray:
@@ -210,16 +212,16 @@ def matrice_interculture(codes: pd.DataFrame, calendrier: pd.DataFrame) -> np.nd
         semis[i] = r.semis_mois + (0 if r.semis_annee_precedente == 1 else 12)
         recolte[i] = r.recolte_mois
     ecart = semis[None, :] - recolte[:, None]
-    automne = semis[None, :] <= 12
-    tardive = (recolte >= RECOLTE_TARDIVE)[:, None]
+    automne = semis[None, :] <= 12  # culture N+1 semée à l'automne de l'année N
     with np.errstate(invalid="ignore"):
         cat = np.select(
             [couvert[:, None] | couvert[None, :],
              ~(connu[:, None] & connu[None, :]),
-             ecart < DUREE_MIN_COUVERT,
+             automne & (ecart >= DUREE_COUVERT_ETE),
              automne,
-             tardive],
-            [5, 6, 4, 2, 3], default=1)
+             ecart >= DUREE_COUVERT_HIVER_LONG,
+             ecart >= DUREE_COUVERT_HIVER_COURT],
+            [5, 6, 2, 4, 1, 3], default=4)
     return cat.astype(np.uint8)
 
 

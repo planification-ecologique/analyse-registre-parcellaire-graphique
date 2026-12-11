@@ -51,6 +51,8 @@ jupyter lab notebook/RPG.ipynb
 
 ## Analyse des rotations sur plusieurs années (grille de points)
 
+Le détail de chaque partie du code, des fichiers d'hypothèses et des résultats est dans [DOCUMENTATION.md](DOCUMENTATION.md).
+
 Les `ID_PARCEL` ne sont pas stables d'une année à l'autre : un même numéro désigne presque toujours un autre terrain l'année suivante (seule exception mesurée : 2023 → 2024). De plus, une partie des parcelles est redécoupée ou fusionnée chaque année. Pour suivre les cultures sur 10 ans, on relève donc la culture déclarée à des **emplacements fixes** : le centre de chaque case d'une grille de 100 m (1 pixel = 1 ha) sur la France métropolitaine.
 
 ### 1. Construire la grille (`rpg_grille.py`)
@@ -96,7 +98,7 @@ Les résultats sont écrits en CSV dans `resultats/`, par région et pour la Fra
 | `intercultures_par_culture.csv` | idem par culture détaillée : chaque code du calendrier est une culture à part (orge d'hiver / de printemps, blé tendre d'hiver / de printemps...), les autres codes restent par groupe |
 
 Deux référentiels modifiables servent à ces analyses :
-- `data/calendrier_cultures.csv` : mois de semis et de récolte indicatifs par code culture (à défaut, par groupe). La colonne `source` indique l'origine : `tableur transition_matrix` pour les 44 codes repris de la feuille « Mois_R_S » du tableur `transition_matrix.xlsx`, `proposé` pour les autres. L'année de semis est déduite : semis après le mois de récolte = semé l'année précédente. Un couvert d'hiver est possible quand la culture suivante est semée au printemps, un couvert d'été quand elle est semée à l'automne au moins 2 mois après la récolte.
+- `data/calendrier_cultures.csv` : mois de semis et de récolte indicatifs par code culture (à défaut, par groupe). La colonne `source` indique l'origine : `tableur transition_matrix` pour les 44 codes repris de la feuille « Mois_R_S » du tableur `transition_matrix.xlsx`, `proposé` pour les autres. L'année de semis est déduite : semis après le mois de récolte = semé l'année précédente. Avec l'écart en mois entre la récolte de la culture N et le semis de la culture N+1 : couvert d'été si la culture N+1 est semée à l'automne et l'écart ≥ 4 mois ; si elle est semée au printemps, couvert d'hiver long si l'écart ≥ 7 mois, court s'il est de 5 ou 6 mois ; sinon interculture trop courte.
 - `data/glossaire_couverts.csv` : classement des espèces de couverts (légumineuse, piège à nitrates, CIE, biomasse), sur le modèle du glossaire de l'ancien script. **Les valeurs sont proposées et restent à valider** : le glossaire d'origine n'est pas dans le dépôt.
 
 Les cultures dérobées du RPG ne recensent que les couverts déclarés : surtout ceux comptés comme surfaces d'intérêt écologique jusqu'en 2022, beaucoup moins ensuite. Le millésime 2025 n'en contient pas.
