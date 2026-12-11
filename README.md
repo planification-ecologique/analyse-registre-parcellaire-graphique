@@ -51,7 +51,7 @@ jupyter lab notebook/RPG.ipynb
 
 ## Analyse des rotations sur plusieurs années (grille de points)
 
-Le détail de chaque partie du code, des fichiers d'hypothèses et des résultats est dans [DOCUMENTATION.md](DOCUMENTATION.md).
+Le détail de chaque partie du code, des fichiers d'hypothèses et des résultats est dans [DOCUMENTATION.docx](DOCUMENTATION.docx) (document Word).
 
 Les `ID_PARCEL` ne sont pas stables d'une année à l'autre : un même numéro désigne presque toujours un autre terrain l'année suivante (seule exception mesurée : 2023 → 2024). De plus, une partie des parcelles est redécoupée ou fusionnée chaque année. Pour suivre les cultures sur 10 ans, on relève donc la culture déclarée à des **emplacements fixes** : le centre de chaque case d'une grille de 100 m (1 pixel = 1 ha) sur la France métropolitaine.
 
