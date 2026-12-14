@@ -1,19 +1,19 @@
 code_culture;libelle;famille;LEGUMINEUSE;OK CIPAN;OK CIE;OK CIMS;BIOMASSE 0-1;BIOMASSE 1-4
-DMD;Moutarde;Crucifère;0;1;0;1;1;3
+DMD;Moutarde;Crucifère;0;1;0;1;1;2
 DVN;Avoine;Graminée;0;1;1;1;1;3
 DTR;Trèfle;Légumineuse;1;0;0;1;0;2
-DPH;Phacélie;Hydrophyllacée;0;1;0;1;1;3
-DVS;Vesce;Légumineuse;1;0;1;1;1;3
-DRG;Ray-grass;Graminée;0;1;1;1;0;2
-DRD;Radis (fourrager, chinois);Crucifère;0;1;0;1;1;4
-DFV;Féverole;Légumineuse;1;0;1;1;1;4
-DCZ;Colza;Crucifère;0;1;0;1;1;3
+DPH;Phacélie;Hydrophyllacée;0;1;0;1;1;2
+DVS;Vesce;Légumineuse;1;0;1;1;1;2
+DRG;Ray-grass;Graminée;0;1;1;1;0;3
+DRD;Radis (fourrager, chinois);Crucifère;0;1;0;1;1;2
+DFV;Féverole;Légumineuse;1;0;1;1;1;3
+DCZ;Colza;Crucifère;0;1;0;1;1;2
 DPS;Pois;Légumineuse;1;0;1;1;1;3
-DSG;Seigle;Graminée;0;1;1;1;1;4
+DSG;Seigle;Graminée;0;1;1;1;1;3
 DMH;Moha;Graminée;0;0;1;1;1;3
 DSR;Sarrasin;Polygonacée;0;0;0;1;0;2
 DTN;Tournesol;Astéracée;0;0;1;1;1;3
-DLL;Lentille;Légumineuse;1;0;0;1;0;1
+DLL;Lentille;Légumineuse;1;0;0;1;0;2
 DSF;Sorgho fourrager;Graminée;0;0;1;1;1;4
 DLN;Lin;Linacée;0;0;0;1;0;1
 DNT;Navette;Crucifère;0;1;0;1;1;3
@@ -23,7 +23,7 @@ DLZ;Luzerne cultivée;Légumineuse;1;0;0;1;0;2
 DNV;Navet;Crucifère;0;1;0;1;1;3
 DFT;Fétuque;Graminée;0;0;0;1;0;1
 DCF;Chou fourrager;Crucifère;0;0;0;1;1;3
-DSH;Sous-semis d'herbe ou de légumineuses;Autre;0;0;0;1;0;1
+DSH;Sous-semis d'herbe ou de légumineuses;Autre;1;0;0;1;0;1
 DDC;Dactyle;Graminée;0;0;0;1;0;1
 DML;Millet jaune, perlé;Graminée;0;0;1;1;0;2
 DCM;Cameline;Crucifère;0;0;0;1;0;2
